@@ -1,5 +1,7 @@
 # Control Electrico Android
 
+[Cierre mensual, conciliación e historial en Android 1.8.0](release/RELEASE_NOTES_v1.8.0.md)
+
 Aplicacion Android para registrar usuarios, recibos mensuales, lecturas internas y calcular pagos de consumo electrico.
 
 ## Requisitos

@@ -79,8 +79,27 @@ data class PaymentEntity(
     val notes: String
 )
 
+@Entity(tableName = "account_events")
+data class AccountEvent(
+    @PrimaryKey(autoGenerate = true) val sequence: Long = 0,
+    val atMillis: Long = System.currentTimeMillis(),
+    val origin: String, val period: String, val kind: String, val recordKey: String,
+    val beforeValue: String?, val afterValue: String?, val reason: String = ""
+)
+
+@Entity(tableName = "account_options")
+data class AccountOptions(@PrimaryKey val id: Int = 1, val json: String)
+
 @Dao
 interface ElectricDao {
+    @Insert fun record(event: AccountEvent): Long
+    @Query("SELECT DISTINCT period FROM account_events ORDER BY period DESC") fun eventPeriods(): List<String>
+    @Query("SELECT * FROM account_events WHERE kind = 'Periodo' ORDER BY sequence")
+    fun periodEvents(): List<AccountEvent>
+    @Query("SELECT * FROM account_events WHERE period = :period OR period = '' ORDER BY sequence DESC LIMIT :limit")
+    fun history(period: String, limit: Int): List<AccountEvent>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) fun putOptions(options: AccountOptions)
+    @Query("SELECT json FROM account_options WHERE id=1") fun options(): String?
     @Query("SELECT * FROM users ORDER BY userId")
     fun getUsers(): List<UserEntity>
 
@@ -163,10 +182,10 @@ interface ElectricDao {
         ReceiptEntity::class,
         ReadingEntity::class,
         ServiceEntity::class,
-        PaymentEntity::class
+        PaymentEntity::class, AccountEvent::class, AccountOptions::class
     ],
-    version = 2,
-    exportSchema = false
+    version = 3,
+    exportSchema = true
 )
 abstract class ControlElectricoDatabase : RoomDatabase() {
     abstract fun electricDao(): ElectricDao
@@ -182,14 +201,20 @@ abstract class ControlElectricoDatabase : RoomDatabase() {
                     ControlElectricoDatabase::class.java,
                     "control_electrico.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
-                    .allowMainThreadQueries()
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }
         }
 
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE account_events (sequence INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, atMillis INTEGER NOT NULL, origin TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, recordKey TEXT NOT NULL, beforeValue TEXT, afterValue TEXT, reason TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE account_options (id INTEGER NOT NULL PRIMARY KEY, json TEXT NOT NULL)")
+            }
+        }
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """

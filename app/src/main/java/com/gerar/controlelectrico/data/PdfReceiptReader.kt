@@ -1,6 +1,9 @@
 package com.gerar.controlelectrico.data
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.tasks.await
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -20,39 +23,32 @@ import kotlin.math.abs
 import kotlin.math.max
 
 object PdfReceiptReader {
-    fun readReceipt(
-        context: Context,
-        uri: Uri,
-        onSuccess: (ReceiptPdfData) -> Unit,
-        onError: (String) -> Unit
-    ) {
+    data class Scan(val data: ReceiptPdfData, val preview: Bitmap, val uncertain: Set<String>)
+
+    suspend fun readReceipt(context: Context, uri: Uri): Scan = withContext(Dispatchers.IO) {
+        val bitmap = renderFirstPage(context, uri)
+        val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
-            val bitmap = renderFirstPage(context, uri)
-            val image = InputImage.fromBitmap(bitmap, 0)
-            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                .process(image)
-                .addOnSuccessListener { recognized ->
-                    val parsed = ReceiptPdfParser.parse(buildSearchableText(recognized))
-                    val anchored = extractConceptAmounts(recognized)
-                    onSuccess(
-                        parsed.copy(
-                            externalReadingDate = anchored.externalReadingDate ?: parsed.externalReadingDate,
-                            monthlyBill = anchored.monthlyBill ?: parsed.monthlyBill,
-                            fixedCharge = anchored.fixedCharge ?: parsed.fixedCharge,
-                            maintenance = anchored.maintenance ?: parsed.maintenance,
-                            maintenanceOnly = anchored.maintenanceOnly ?: parsed.maintenanceOnly,
-                            replacementOnly = anchored.replacementOnly ?: parsed.replacementOnly,
-                            publicLighting = anchored.publicLighting ?: parsed.publicLighting,
-                            ruralElectrification = anchored.ruralElectrification ?: parsed.ruralElectrification
-                        )
-                    )
-                }
-                .addOnFailureListener { error ->
-                    onError(error.message ?: "No se pudo leer el texto del PDF")
-                }
-        } catch (error: Exception) {
-            onError(error.message ?: "No se pudo abrir el PDF")
-        }
+            val recognized = client.process(InputImage.fromBitmap(bitmap, 0)).await()
+            val parsed = ReceiptPdfParser.parse(buildSearchableText(recognized))
+            val anchored = extractConceptAmounts(recognized)
+            Scan(parsed.copy(
+                externalReadingDate = anchored.externalReadingDate ?: parsed.externalReadingDate,
+                monthlyBill = anchored.monthlyBill ?: parsed.monthlyBill,
+                fixedCharge = anchored.fixedCharge ?: parsed.fixedCharge,
+                maintenance = anchored.maintenance ?: parsed.maintenance,
+                maintenanceOnly = anchored.maintenanceOnly ?: parsed.maintenanceOnly,
+                replacementOnly = anchored.replacementOnly ?: parsed.replacementOnly,
+                publicLighting = anchored.publicLighting ?: parsed.publicLighting,
+                ruralElectrification = anchored.ruralElectrification ?: parsed.ruralElectrification
+            ), bitmap, buildSet {
+                if (anchored.monthlyBill == null) add("Recibo del mes")
+                if (anchored.externalReadingDate == null) add("Fecha lectura exterior")
+                if (anchored.fixedCharge == null) add("Cargo fijo")
+                if (anchored.maintenance == null) add("Mantenimiento y reposicion")
+                if (anchored.publicLighting == null) add("Alumbrado publico")
+            })
+        } finally { client.close() }
     }
 
     private fun renderFirstPage(context: Context, uri: Uri): Bitmap {
@@ -63,10 +59,10 @@ object PdfReceiptReader {
             PdfRenderer(pfd).use { renderer ->
                 if (renderer.pageCount == 0) error("El PDF no tiene paginas")
                 renderer.openPage(0).use { page ->
-                    val scale = 3
+                    val scale = minOf(3f, 2560f / max(page.width, page.height))
                     val bitmap = Bitmap.createBitmap(
-                        page.width * scale,
-                        page.height * scale,
+                        (page.width * scale).toInt().coerceAtLeast(1),
+                        (page.height * scale).toInt().coerceAtLeast(1),
                         Bitmap.Config.ARGB_8888
                     )
                     Canvas(bitmap).drawColor(Color.WHITE)

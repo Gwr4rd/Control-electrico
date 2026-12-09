@@ -10,11 +10,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
-import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -28,17 +23,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -55,16 +43,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
@@ -72,23 +55,11 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.ElectricMeter
 import androidx.compose.material.icons.outlined.Widgets
@@ -96,12 +67,9 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Shield
-import com.gerar.controlelectrico.domain.ReadingEntry
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -115,11 +83,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -131,9 +97,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -146,22 +109,17 @@ import androidx.core.content.FileProvider
 import com.gerar.controlelectrico.data.ElectricRepository
 import com.gerar.controlelectrico.data.GoogleSheetsAuthorization
 import com.gerar.controlelectrico.data.GoogleSheetsBackupManager
-import com.gerar.controlelectrico.data.PdfReceiptReader
 import com.gerar.controlelectrico.data.SupabaseConfig
 import com.gerar.controlelectrico.data.SupabaseSyncManager
 import com.gerar.controlelectrico.data.SupabaseSyncPhase
 import com.gerar.controlelectrico.domain.AppSettings
-import com.gerar.controlelectrico.domain.DebtItem
 import com.gerar.controlelectrico.domain.ElectricCalculator
 import com.gerar.controlelectrico.domain.ElectricUser
 import com.gerar.controlelectrico.domain.MeterReading
 import com.gerar.controlelectrico.domain.MonthlyReceipt
 import com.gerar.controlelectrico.domain.PaymentBalance
-import com.gerar.controlelectrico.domain.PaymentLedger
-import com.gerar.controlelectrico.domain.PaymentResult
 import com.gerar.controlelectrico.domain.PaymentStatus
 import com.gerar.controlelectrico.domain.PeriodSummary
-import com.gerar.controlelectrico.domain.ReceiptPdfData
 import com.gerar.controlelectrico.domain.ServiceExpense
 import com.gerar.controlelectrico.domain.UserPeriodState
 import com.gerar.controlelectrico.domain.UserPayment
@@ -170,7 +128,6 @@ import com.gerar.controlelectrico.domain.isResidualInPeriod
 import com.gerar.controlelectrico.ui.theme.ControlElectricoTheme
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -196,27 +153,44 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cleanupInstalledUpdateIfNeeded(applicationContext)
-        val repository = ElectricRepository(applicationContext)
-        val syncManager = SupabaseSyncManager(applicationContext, repository)
         setContent {
-            ControlElectricoTheme(amoled = repository.isAmoled.value) {
-                ControlElectricoApp(repository, syncManager)
+            var repository by remember { mutableStateOf<ElectricRepository?>(null) }
+            var failure by remember { mutableStateOf("") }
+            var attempt by remember { mutableStateOf(0) }
+            LaunchedEffect(attempt) {
+                failure = ""
+                try { repository = ElectricRepository.open(applicationContext) }
+                catch (e: Exception) { failure = e.localizedMessage ?: "No se pudo abrir la base de datos" }
+            }
+            val ready = repository
+            ControlElectricoTheme(amoled = ready?.isAmoled?.value ?: false) {
+                if (ready == null) {
+                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+                        if (failure.isBlank()) { LinearProgressIndicator(); Text("Abriendo registros…") }
+                        else { Text(failure); TextButton(onClick = { attempt++ }) { Text("Reintentar") } }
+                    }
+                } else {
+                    val syncManager = remember(ready) { SupabaseSyncManager.get(applicationContext, ready) }
+                    Box { ControlElectricoApp(ready, syncManager)
+                        if (ready.writing.value) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                    }
+                }
             }
         }
     }
 }
 
-private data class AppTab(
+internal data class AppTab(
     val title: String,
     val icon: ImageVector
 )
 
-private data class UserOption(
+internal data class UserOption(
     val id: String,
     val label: String
 )
 
-private data class ConsumptionPoint(
+internal data class ConsumptionPoint(
     val period: String,
     val kwh: Double
 )
@@ -257,8 +231,8 @@ private data class AppUpdateInfo(
     val publishedAt: String
 )
 
-private const val ALL_USERS_OPTION = "__all_users__"
-private const val OTHER_SERVICE_OPTION = "Otro servicio"
+internal const val ALL_USERS_OPTION = "__all_users__"
+internal const val OTHER_SERVICE_OPTION = "Otro servicio"
 private const val USERS_MANAGEMENT_TAB = 4
 private const val SERVICES_MANAGEMENT_TAB = 5
 private const val BACKUP_CENTER_TAB = 6
@@ -267,13 +241,10 @@ private const val ACCOUNT_SYNC_TAB = 8
 private const val DIAGNOSTICS_TAB = 9
 private const val PRIVACY_TAB = 10
 private const val ABOUT_TAB = 11
-private const val KEY_QUICK_START_DISMISSED = "quick_start_dismissed"
+internal const val KEY_QUICK_START_DISMISSED = "quick_start_dismissed"
 private const val APP_CREATOR_WEBSITE = "https://github.com/Gwr4rd/Control-electrico"
-private const val TARIFF_SINGLE = "Precio único por kWh"
-private const val TARIFF_TWO_BLOCKS = "Dos bloques kWh"
-private const val TARIFF_ESTIMATED = "Estimar si no hay precio"
 
-private val serviceOptions = listOf(
+internal val serviceOptions = listOf(
     "Netflix",
     "HBO Max",
     "Disney",
@@ -283,13 +254,8 @@ private val serviceOptions = listOf(
     OTHER_SERVICE_OPTION
 )
 
-private val tariffModeOptions = listOf(
-    TARIFF_SINGLE,
-    TARIFF_TWO_BLOCKS,
-    TARIFF_ESTIMATED
-)
 
-private val appTabs = listOf(
+internal val appTabs = listOf(
     AppTab("Recibo", Icons.Outlined.Speed),
     AppTab("Lecturas", Icons.Outlined.ElectricMeter),
     AppTab("Servicios", Icons.Outlined.Widgets),
@@ -302,6 +268,7 @@ private fun ControlElectricoApp(
     repository: ElectricRepository,
     syncManager: SupabaseSyncManager
 ) {
+    val task = rememberTask()
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(3) }
     var lastMainTab by rememberSaveable { mutableStateOf(3) }
@@ -356,14 +323,12 @@ private fun ControlElectricoApp(
     }
     val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val raw = context.contentResolver.openInputStream(uri)
-                ?.bufferedReader(Charsets.UTF_8)
-                ?.use { it.readText() }
-                .orEmpty()
-            pendingImport = PendingImport(parseBackupContent(raw, backupPassword), "archivo seleccionado")
-        }.onFailure { error ->
-            Toast.makeText(context, "No se pudo importar el respaldo: ${error.message}", Toast.LENGTH_LONG).show()
+        task {
+            val parsed = withContext(Dispatchers.IO) {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("No se pudo abrir el respaldo.")
+                parseBackupContent(raw, backupPassword)
+            }
+            pendingImport = PendingImport(parsed, "archivo seleccionado")
         }
     }
     val startupInstallPermissionLauncher = rememberLauncherForActivityResult(
@@ -399,28 +364,32 @@ private fun ControlElectricoApp(
             sourceLabel = pending.sourceLabel,
             onDismiss = { pendingImport = null },
             onConfirm = { replaceAll ->
-                val autoBackup = saveAutomaticBackupBeforeImport(context, repository)
-                if (replaceAll) {
-                    repository.replaceAllData(
-                        importedUsers = pending.backup.users,
-                        importedReceipts = pending.backup.receipts,
-                        importedReadings = pending.backup.readings,
-                        importedServices = pending.backup.services,
-                        importedPayments = pending.backup.payments
-                    )
-                } else {
-                    repository.mergeAllData(
-                        importedUsers = pending.backup.users,
-                        importedReceipts = pending.backup.receipts,
-                        importedReadings = pending.backup.readings,
-                        importedServices = pending.backup.services,
-                        importedPayments = pending.backup.payments
-                    )
+                task {
+                    val autoBackup = withContext(Dispatchers.IO) { saveAutomaticBackupBeforeImport(context, repository) } ?: error("No se pudo guardar la copia previa. No se importaron datos.")
+                    repository.write("Importación: ${pending.sourceLabel}") {
+                        if (replaceAll) {
+                            replaceAllData(
+                                importedUsers = pending.backup.users,
+                                importedReceipts = pending.backup.receipts,
+                                importedReadings = pending.backup.readings,
+                                importedServices = pending.backup.services,
+                                importedPayments = pending.backup.payments
+                            )
+                        } else {
+                            mergeAllData(
+                                importedUsers = pending.backup.users,
+                                importedReceipts = pending.backup.receipts,
+                                importedReadings = pending.backup.readings,
+                                importedServices = pending.backup.services,
+                                importedPayments = pending.backup.payments
+                            )
+                        }
+                    }
+                    pendingImport = null
+                    val mode = if (replaceAll) "reemplazados" else "fusionados"
+                    val backupMessage = autoBackup?.let { " Copia previa: ${it.name}" }.orEmpty()
+                    Toast.makeText(context, "Datos $mode correctamente.$backupMessage", Toast.LENGTH_LONG).show()
                 }
-                pendingImport = null
-                val mode = if (replaceAll) "reemplazados" else "fusionados"
-                val backupMessage = autoBackup?.let { " Copia previa: ${it.name}" }.orEmpty()
-                Toast.makeText(context, "Datos $mode correctamente.$backupMessage", Toast.LENGTH_LONG).show()
             }
         )
     }
@@ -650,12 +619,16 @@ private fun ControlElectricoApp(
                 repository = repository,
                 modifier = modifier,
                 onExportCsvDocument = {
-                    pendingCsv = buildBackupCsv(repository)
-                    csvLauncher.launch("${backupFileStem()}.csv")
+                    task {
+                        pendingCsv = withContext(Dispatchers.Default) { buildBackupCsv(repository) }
+                        csvLauncher.launch("${backupFileStem()}.csv")
+                    }
                 },
                 onExportJsonDocument = {
-                    pendingJson = buildBackupJsonForExport(repository, backupPassword)
-                    jsonLauncher.launch("${backupFileStem()}.json")
+                    task {
+                        pendingJson = withContext(Dispatchers.Default) { buildBackupJsonForExport(repository, backupPassword) }
+                        jsonLauncher.launch("${backupFileStem()}.json")
+                    }
                 },
                 onImportDocument = {
                     backupImportLauncher.launch("*/*")
@@ -1362,7 +1335,7 @@ private fun UpdateAvailableDialog(
 }
 
 @Composable
-private fun ConfirmActionDialog(
+internal fun ConfirmActionDialog(
     title: String,
     message: String,
     confirmText: String = "Eliminar",
@@ -1387,62 +1360,6 @@ private fun ConfirmActionDialog(
     )
 }
 
-@Composable
-private fun PdfImportReviewDialog(
-    data: ReceiptPdfData,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        title = { Text("Revisar PDF importado") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Estos campos se cargaron al formulario. Los pendientes necesitan revision manual.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                data.reviewFields().forEach { field ->
-                    PdfFieldStatusRow(field.first, field.second)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Seguir editando")
-            }
-        }
-    )
-}
-
-@Composable
-private fun PdfFieldStatusRow(label: String, value: String?) {
-    val detected = !value.isNullOrBlank()
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = if (detected) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
-            contentDescription = null,
-            tint = if (detected) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, fontWeight = FontWeight.Medium)
-            Text(
-                text = value?.takeIf { it.isNotBlank() } ?: "Pendiente de revisar",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
 
 @Composable
 private fun BackupCenterScreen(
@@ -1455,11 +1372,13 @@ private fun BackupCenterScreen(
     backupPassword: String,
     onBackupPasswordChange: (String) -> Unit
 ) {
+    val task = rememberTask()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val googleSheetsManager = remember { GoogleSheetsBackupManager(context.applicationContext) }
     var refreshKey by rememberSaveable { mutableStateOf(0) }
-    val localBackups = remember(refreshKey) { listLocalBackups(context) }
+    var localBackups by remember { mutableStateOf(emptyList<LocalBackupInfo>()) }
+    LaunchedEffect(refreshKey) { localBackups = withContext(Dispatchers.IO) { listLocalBackups(context) } }
     var googleSheetInput by rememberSaveable { mutableStateOf(repository.settings.value.googleSheetId) }
     var googleSheetsBusy by rememberSaveable { mutableStateOf(false) }
     var googleSheetsMessage by rememberSaveable { mutableStateOf("") }
@@ -1480,17 +1399,19 @@ private fun BackupCenterScreen(
                             .ifBlank { repository.settings.value.googleSheetId }
                         val result = googleSheetsManager.exportBackup(
                             accessToken = accessToken,
-                            backupJson = buildBackupJson(repository),
+                            backupJson = withContext(Dispatchers.Default) { buildBackupJson(repository) },
                             existingSpreadsheetId = targetSheetId
                         )
                         googleSheetInput = result.spreadsheetId
-                        repository.saveSettings(
-                            repository.settings.value.copy(
-                                googleSheetId = result.spreadsheetId,
-                                googleSheetName = "Control Electrico",
-                                googleSheetUpdatedAt = result.updatedAt
+                        repository.write {
+                            saveSettings(
+                                repository.settings.value.copy(
+                                    googleSheetId = result.spreadsheetId,
+                                    googleSheetName = "Control Electrico",
+                                    googleSheetUpdatedAt = result.updatedAt
+                                )
                             )
-                        )
+                        }
                         googleSheetsMessage = "Respaldo guardado en Google Sheets."
                         Toast.makeText(context, "Respaldo guardado en Google Sheets", Toast.LENGTH_LONG).show()
                     }
@@ -1500,14 +1421,16 @@ private fun BackupCenterScreen(
                         if (targetSheetId.isBlank()) error("Pega el enlace o ID de una hoja de Google Sheets.")
                         val raw = googleSheetsManager.importBackup(accessToken, targetSheetId)
                         googleSheetInput = targetSheetId
-                        repository.saveSettings(
-                            repository.settings.value.copy(
-                                googleSheetId = targetSheetId,
-                                googleSheetName = "Control Electrico",
-                                googleSheetUpdatedAt = LocalDateTime.now().toString()
+                        repository.write {
+                            saveSettings(
+                                repository.settings.value.copy(
+                                    googleSheetId = targetSheetId,
+                                    googleSheetName = "Control Electrico",
+                                    googleSheetUpdatedAt = LocalDateTime.now().toString()
+                                )
                             )
-                        )
-                        onPreviewImport(parseBackupContent(raw, backupPassword), "Google Sheets")
+                        }
+                        onPreviewImport(withContext(Dispatchers.Default) { parseBackupContent(raw, backupPassword) }, "Google Sheets")
                         googleSheetsMessage = "Respaldo de Google Sheets listo para revisar."
                     }
                 }
@@ -1602,14 +1525,18 @@ private fun BackupCenterScreen(
                 )
                 Button(
                     onClick = {
-                        val file = saveLocalBackup(
-                            context,
-                            "${backupFileStem()}.json",
-                            buildBackupJsonForExport(repository, backupPassword)
-                        )
-                        refreshKey++
-                        val mode = if (backupPassword.isBlank()) "JSON local" else "JSON protegido local"
-                        Toast.makeText(context, "Respaldo $mode: ${file.name}", Toast.LENGTH_LONG).show()
+                        task {
+                            val file = withContext(Dispatchers.IO) {
+                                saveLocalBackup(
+                                    context,
+                                    "${backupFileStem()}.json",
+                                    buildBackupJsonForExport(repository, backupPassword)
+                                )
+                            }
+                            refreshKey++
+                            val mode = if (backupPassword.isBlank()) "JSON local" else "JSON protegido local"
+                            Toast.makeText(context, "Respaldo $mode: ${file.name}", Toast.LENGTH_LONG).show()
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp)
@@ -1620,9 +1547,13 @@ private fun BackupCenterScreen(
                 }
                 Button(
                     onClick = {
-                        val file = saveLocalBackup(context, "${backupFileStem()}.csv", buildBackupCsv(repository))
-                        refreshKey++
-                        Toast.makeText(context, "Respaldo CSV local: ${file.name}", Toast.LENGTH_LONG).show()
+                        task {
+                            val file = withContext(Dispatchers.IO) {
+                                saveLocalBackup(context, "${backupFileStem()}.csv", buildBackupCsv(repository))
+                            }
+                            refreshKey++
+                            Toast.makeText(context, "Respaldo CSV local: ${file.name}", Toast.LENGTH_LONG).show()
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp)
@@ -1759,14 +1690,9 @@ private fun BackupCenterScreen(
                     }
                     Button(
                         onClick = {
-                            runCatching {
-                                val file = File(backup.path)
-                                onPreviewImport(
-                                    parseBackupContent(file.readText(Charsets.UTF_8), backupPassword),
-                                    "historial local: ${backup.name}"
-                                )
-                            }.onFailure { error ->
-                                Toast.makeText(context, "No se pudo leer el respaldo: ${error.message}", Toast.LENGTH_LONG).show()
+                            task {
+                                val data = withContext(Dispatchers.IO) { parseBackupContent(File(backup.path).readText(Charsets.UTF_8), backupPassword) }
+                                onPreviewImport(data, "historial local: ${backup.name}")
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -1804,6 +1730,7 @@ private fun SummaryBackupCard(repository: ElectricRepository) {
 
 @Composable
 private fun SettingsScreen(repository: ElectricRepository, modifier: Modifier = Modifier) {
+    val task = rememberTask()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val current = repository.settings.value
@@ -1871,18 +1798,22 @@ private fun SettingsScreen(repository: ElectricRepository, modifier: Modifier = 
                         updateRepositoryUrl = normalizeGithubRepositoryUrl(updateRepositoryUrl.trim())
                     )
                     updateRepositoryUrl = next.updateRepositoryUrl
-                    repository.saveSettings(next)
-                    if (next.monthlyReminderEnabled) {
-                        if (Build.VERSION.SDK_INT >= 33 &&
-                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    task {
+                        repository.write {
+                            saveSettings(next)
                         }
-                        scheduleMonthlyReminder(context, next.reminderDay)
-                    } else {
-                        cancelMonthlyReminder(context)
+                        if (next.monthlyReminderEnabled) {
+                            if (Build.VERSION.SDK_INT >= 33 &&
+                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            scheduleMonthlyReminder(context, next.reminderDay)
+                        } else {
+                            cancelMonthlyReminder(context)
+                        }
+                        Toast.makeText(context, "Configuración guardada", Toast.LENGTH_SHORT).show()
                     }
-                    Toast.makeText(context, "Configuración guardada", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1898,22 +1829,26 @@ private fun SettingsScreen(repository: ElectricRepository, modifier: Modifier = 
                     onClick = {
                         val normalized = normalizeGithubRepositoryUrl(updateRepositoryUrl.trim())
                         updateRepositoryUrl = normalized
-                        repository.saveSettings(repository.settings.value.copy(updateRepositoryUrl = normalized))
-                        availableUpdate = null
-                        updateMessage = "Consultando GitHub..."
-                        checkingUpdate = true
-                        scope.launch {
-                            runCatching {
-                                checkForGithubUpdate(context, normalized)
-                            }.onSuccess { update ->
-                                availableUpdate = update
-                                updateMessage = update?.let {
-                                    "Nueva version disponible: ${it.versionName} (${it.apkAssetName})"
-                                } ?: "La app ya esta actualizada."
-                            }.onFailure { error ->
-                                updateMessage = "No se pudo verificar: ${error.message ?: "error desconocido"}"
+                        task {
+                            repository.write {
+                                saveSettings(repository.settings.value.copy(updateRepositoryUrl = normalized))
                             }
-                            checkingUpdate = false
+                            availableUpdate = null
+                            updateMessage = "Consultando GitHub..."
+                            checkingUpdate = true
+                            scope.launch {
+                                runCatching {
+                                    checkForGithubUpdate(context, normalized)
+                                }.onSuccess { update ->
+                                    availableUpdate = update
+                                    updateMessage = update?.let {
+                                        "Nueva version disponible: ${it.versionName} (${it.apkAssetName})"
+                                    } ?: "La app ya esta actualizada."
+                                }.onFailure { error ->
+                                    updateMessage = "No se pudo verificar: ${error.message ?: "error desconocido"}"
+                                }
+                                checkingUpdate = false
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1988,10 +1923,19 @@ private fun DiagnosticsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val backups = remember { listLocalBackups(context) }
+    var backups by remember { mutableStateOf(emptyList<LocalBackupInfo>()) }
+    LaunchedEffect(Unit) { backups = withContext(Dispatchers.IO) { listLocalBackups(context) } }
     val latestBackup = backups.maxByOrNull { it.lastModifiedMillis }
     val syncState = syncManager.state.value
     val versionName = remember { appVersionName(context) }
+    var auditMonths by remember { mutableStateOf(emptyList<String>()) }
+    var auditPeriod by rememberSaveable { mutableStateOf("") }
+    var showAudit by remember { mutableStateOf(false) }
+    LaunchedEffect(repository.revision.value) {
+        auditMonths = repository.historyPeriods().filter { it.isNotBlank() } + "General"
+        if (auditPeriod !in auditMonths) auditPeriod = auditMonths.first()
+    }
+    if (showAudit) AuditDialog(repository, if (auditPeriod == "General") "" else auditPeriod) { showAudit = false }
     val diagnosticsText = buildDiagnosticsText(repository, syncManager, latestBackup, versionName)
 
     LazyColumn(
@@ -1999,6 +1943,12 @@ private fun DiagnosticsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            FormCard(title = "Historial de cambios") {
+                PeriodDropdown("Periodo", auditPeriod, auditMonths) { auditPeriod = it }
+                TextButton(onClick = { showAudit = true }) { Text("Ver movimientos y anulaciones") }
+            }
+        }
         item {
             FormCard(title = "Estado general") {
                 MetricRow("Version Android", versionName)
@@ -2173,2083 +2123,12 @@ private fun PrivacyBullet(text: String) {
     }
 }
 
-@Composable
-private fun LiquidBottomBar(
-    selectedTab: Int,
-    onTabSelected: (Int) -> Unit
-) {
-    val barShape = RoundedCornerShape(32.dp)
-    val itemShape = RoundedCornerShape(24.dp)
-    val colors = MaterialTheme.colorScheme
-    val glass = Brush.verticalGradient(listOf(colors.surface, colors.surfaceVariant.copy(alpha = 0.76f)))
-    val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.64f), colors.outline.copy(alpha = 0.36f)))
-    val lens = Brush.verticalGradient(listOf(colors.primary.copy(alpha = 0.18f), colors.primary.copy(alpha = 0.07f)))
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            modifier = Modifier
-                .widthIn(max = 400.dp)
-                .fillMaxWidth()
-                .shadow(5.dp, barShape, clip = false)
-                .clip(barShape)
-                .background(glass)
-                .border(1.dp, rim, barShape)
-                .selectableGroup()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            appTabs.forEachIndexed { index, tab ->
-                val selected = selectedTab == index
-                val contentColor = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clip(itemShape)
-                        .then(if (selected) Modifier.background(lens).border(1.dp, rim, itemShape) else Modifier)
-                        .selectable(selected = selected, role = Role.Tab, onClick = { onTabSelected(index) })
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = tab.title,
-                        color = contentColor,
-                        fontSize = 12.sp,
-                        lineHeight = 15.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UsersScreen(repository: ElectricRepository, modifier: Modifier = Modifier) {
-    var userId by rememberSaveable { mutableStateOf(nextUserId(repository.users.size + 1)) }
-    var name by rememberSaveable { mutableStateOf("") }
-    var internalMeter by rememberSaveable { mutableStateOf("") }
-    var isActive by rememberSaveable { mutableStateOf(true) }
-    var isResidual by rememberSaveable { mutableStateOf(false) }
-    var statePeriod by rememberSaveable { mutableStateOf(currentPeriod()) }
-    var notes by rememberSaveable { mutableStateOf("") }
-    var pendingDeleteUser by remember { mutableStateOf<ElectricUser?>(null) }
-    val todayPeriod = currentPeriod()
-
-    pendingDeleteUser?.let { user ->
-        ConfirmActionDialog(
-            title = "Eliminar usuario",
-            message = "Se inactivara a ${user.name.ifBlank { user.userId }} desde el periodo actual sin borrar su historial.",
-            onDismiss = { pendingDeleteUser = null },
-            onConfirm = {
-                repository.deleteUser(user)
-                pendingDeleteUser = null
-            }
-        )
-    }
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            FormCard(title = "Usuario") {
-                TextInput("ID usuario", userId) { userId = it.uppercase(Locale.US) }
-                TextInput("Nombre", name) { name = it }
-                TextInput("Medidor interno", internalMeter) { internalMeter = it }
-                TextInput("Periodo del cambio (YYYY-MM)", statePeriod) { statePeriod = it }
-                ToggleRow("Activo", isActive) { isActive = it }
-                ToggleRow("Usuario residual", isResidual) { isResidual = it }
-                TextInput("Notas", notes, singleLine = false) { notes = it }
-                SaveButton(
-                    enabled = userId.isNotBlank() && name.isNotBlank(),
-                    text = "Guardar usuario"
-                ) {
-                    repository.saveUser(
-                        user = ElectricUser(
-                            userId = userId.trim(),
-                            name = name.trim(),
-                            internalMeter = internalMeter.trim(),
-                            isActive = isActive,
-                            isResidual = isResidual,
-                            notes = notes.trim()
-                        ),
-                        statePeriod = statePeriod.trim()
-                    )
-                    userId = nextUserId(repository.users.size + 1)
-                    name = ""
-                    internalMeter = ""
-                    isActive = true
-                    isResidual = false
-                    statePeriod = todayPeriod
-                    notes = ""
-                }
-            }
-        }
-
-        item { SectionTitle("Usuarios registrados") }
-
-        items(repository.users, key = { it.userId }) { user ->
-            val activeNow = user.isActiveInPeriod(todayPeriod)
-            val residualNow = user.isResidualInPeriod(todayPeriod)
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("${user.userId} - ${user.name}", fontWeight = FontWeight.SemiBold)
-                        Text(user.internalMeter.ifBlank { "Sin medidor interno" })
-                        Text(
-                            listOf(
-                                if (activeNow) "Activo" else "Inactivo",
-                                if (residualNow) "Residual" else ""
-                            ).filter { it.isNotBlank() }.joinToString(" - ")
-                        )
-                        if (user.notes.isNotBlank()) Text(user.notes)
-                    }
-                    IconButton(
-                        onClick = {
-                            userId = user.userId
-                            name = user.name
-                            internalMeter = user.internalMeter
-                            isActive = user.isActiveInPeriod(todayPeriod)
-                            isResidual = user.isResidualInPeriod(todayPeriod)
-                            statePeriod = todayPeriod
-                            notes = user.notes
-                        }
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = "Editar usuario")
-                    }
-                    IconButton(onClick = { pendingDeleteUser = user }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar usuario")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReceiptScreen(repository: ElectricRepository, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    var editingOriginalPeriod by rememberSaveable { mutableStateOf("") }
-    var period by rememberSaveable { mutableStateOf(currentPeriod()) }
-    var externalDate by rememberSaveable { mutableStateOf("") }
-    var supplyNumber by rememberSaveable { mutableStateOf("") }
-    var externalKwh by rememberSaveable { mutableStateOf("") }
-    var monthlyBill by rememberSaveable { mutableStateOf("") }
-    var singleKwhPrice by rememberSaveable { mutableStateOf("") }
-    var priceUpTo30 by rememberSaveable { mutableStateOf("") }
-    var priceOver30 by rememberSaveable { mutableStateOf("") }
-    var fixedCharge by rememberSaveable { mutableStateOf("") }
-    var maintenance by rememberSaveable { mutableStateOf("") }
-    var maintenanceOnly by rememberSaveable { mutableStateOf("") }
-    var replacementOnly by rememberSaveable { mutableStateOf("") }
-    var publicLighting by rememberSaveable { mutableStateOf("") }
-    var ruralElectrification by rememberSaveable { mutableStateOf("") }
-    var tariffMode by rememberSaveable { mutableStateOf(TARIFF_TWO_BLOCKS) }
-    var includeRuralLaw by rememberSaveable { mutableStateOf(true) }
-    var splitMaintenanceReplacement by rememberSaveable { mutableStateOf(false) }
-    var notes by rememberSaveable { mutableStateOf("") }
-    var importStatus by rememberSaveable { mutableStateOf("") }
-    var isImporting by rememberSaveable { mutableStateOf(false) }
-    var pendingDeleteReceipt by remember { mutableStateOf<MonthlyReceipt?>(null) }
-    var pendingPdfReview by remember { mutableStateOf<ReceiptPdfData?>(null) }
-    val receiptWarnings = listOfNotNull(
-        "El total del recibo esta en cero".takeIf { monthlyBill.isNotBlank() && monthlyBill.toDoubleValue() <= 0.0 },
-        "El kWh exterior esta en cero".takeIf { externalKwh.isNotBlank() && externalKwh.toDoubleValue() <= 0.0 },
-        "Revisa el precio único por kWh".takeIf {
-            tariffMode == TARIFF_SINGLE && singleKwhPrice.toDoubleValue() <= 0.0
-        },
-        "Revisa las tarifas kWh por bloques".takeIf {
-            tariffMode == TARIFF_TWO_BLOCKS && (
-                priceUpTo30.toDoubleValue() <= 0.0 ||
-                priceOver30.toDoubleValue() <= 0.0
-            )
-        }
-    )
-    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        isImporting = true
-        importStatus = "Leyendo PDF..."
-        PdfReceiptReader.readReceipt(
-            context = context,
-            uri = uri,
-            onSuccess = { data ->
-                data.period?.let { period = it }
-                data.externalReadingDate?.let { externalDate = it }
-                data.supplyNumber?.let { supplyNumber = it }
-                data.externalKwh?.let { externalKwh = it.input() }
-                data.monthlyBill?.let { monthlyBill = it.input() }
-                if (data.priceKwhUpTo30 != null || data.priceKwhOver30 != null) {
-                    tariffMode = if (data.priceKwhRateCount <= 1) TARIFF_SINGLE else TARIFF_TWO_BLOCKS
-                    data.priceKwhUpTo30?.let { singleKwhPrice = it.input() }
-                    data.priceKwhUpTo30?.let { priceUpTo30 = it.input() }
-                    data.priceKwhOver30?.let { priceOver30 = it.input() }
-                } else {
-                    tariffMode = TARIFF_ESTIMATED
-                    singleKwhPrice = ""
-                    priceUpTo30 = ""
-                    priceOver30 = ""
-                }
-                data.fixedCharge?.let { fixedCharge = it.input() }
-                data.maintenance?.let { maintenance = it.input() }
-                if (data.maintenanceOnly != null || data.replacementOnly != null) {
-                    splitMaintenanceReplacement = true
-                    data.maintenanceOnly?.let { maintenanceOnly = it.input() }
-                    data.replacementOnly?.let { replacementOnly = it.input() }
-                }
-                data.publicLighting?.let { publicLighting = it.input() }
-                if (data.ruralElectrification != null) {
-                    includeRuralLaw = true
-                    ruralElectrification = data.ruralElectrification.input()
-                } else if (ruralElectrification.isBlank()) {
-                    includeRuralLaw = false
-                }
-                importStatus = data.importMessage()
-                pendingPdfReview = data
-                isImporting = false
-            },
-            onError = { error ->
-                importStatus = error
-                isImporting = false
-            }
-        )
-    }
-
-    pendingPdfReview?.let { data ->
-        PdfImportReviewDialog(
-            data = data,
-            onDismiss = { pendingPdfReview = null }
-        )
-    }
-
-    pendingDeleteReceipt?.let { receipt ->
-        ConfirmActionDialog(
-            title = "Eliminar recibo",
-            message = "Se eliminara el recibo del periodo ${receipt.period}.",
-            onDismiss = { pendingDeleteReceipt = null },
-            onConfirm = {
-                repository.deleteReceipt(receipt)
-                if (editingOriginalPeriod == receipt.period) {
-                    editingOriginalPeriod = ""
-                }
-                pendingDeleteReceipt = null
-            }
-        )
-    }
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            FormCard(title = "Recibo mensual") {
-                Button(
-                    enabled = !isImporting,
-                    onClick = { pdfLauncher.launch("application/pdf") },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isImporting) "Leyendo PDF..." else "Importar PDF")
-                }
-                if (importStatus.isNotBlank()) {
-                    Text(importStatus, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                FormSectionLabel("Datos principales")
-                TextInput("Periodo (YYYY-MM)", period) { period = it }
-                TextInput("Fecha lectura exterior", externalDate) { externalDate = it }
-                TextInput("Nro suministro", supplyNumber) { supplyNumber = it }
-                FormSectionLabel("Consumo y tarifas")
-                DecimalInput("kWh medidor exterior", externalKwh) { externalKwh = it }
-                DecimalInput("Recibo del mes S/", monthlyBill) { monthlyBill = it }
-                PeriodDropdown(
-                    label = "Modo de tarifa kWh",
-                    selected = tariffMode,
-                    options = tariffModeOptions,
-                    onSelected = { tariffMode = it }
-                )
-                if (tariffMode == TARIFF_SINGLE) {
-                    DecimalInput("Precio por kWh", singleKwhPrice) {
-                        singleKwhPrice = it
-                        priceUpTo30 = it
-                        priceOver30 = it
-                    }
-                } else if (tariffMode == TARIFF_TWO_BLOCKS) {
-                    DecimalInput("Precio kWh hasta 30", priceUpTo30) { priceUpTo30 = it }
-                    DecimalInput("Precio kWh mayor a 30", priceOver30) { priceOver30 = it }
-                } else {
-                    Text(
-                        text = "Usa esta opcion solo si el recibo no muestra ningun precio kWh; se estimara un precio promedio desde el TOTAL DEL MES.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                FormSectionLabel("Cargos del recibo")
-                DecimalInput("Cargo fijo", fixedCharge) { fixedCharge = it }
-                ToggleRow("Mantenimiento y reposicion separados", splitMaintenanceReplacement) {
-                    splitMaintenanceReplacement = it
-                }
-                if (splitMaintenanceReplacement) {
-                    DecimalInput("Mantenimiento", maintenanceOnly) { maintenanceOnly = it }
-                    DecimalInput("Reposicion de conexion", replacementOnly) { replacementOnly = it }
-                } else {
-                    DecimalInput("Mantenimiento y reposicion", maintenance) { maintenance = it }
-                }
-                DecimalInput("Alumbrado publico", publicLighting) { publicLighting = it }
-                ToggleRow("Incluir Electrificación Rural (Ley N° 28749)", includeRuralLaw) {
-                    includeRuralLaw = it
-                }
-                if (includeRuralLaw) {
-                    DecimalInput("Electrificación Rural (Ley N° 28749)", ruralElectrification) { ruralElectrification = it }
-                }
-                TextInput("Observaciones", notes, singleLine = false) { notes = it }
-                if (receiptWarnings.isNotEmpty()) {
-                    ValidationWarningsCard(receiptWarnings)
-                }
-                SaveButton(
-                    enabled = period.isNotBlank(),
-                    text = if (editingOriginalPeriod.isBlank()) "Guardar recibo" else "Actualizar recibo"
-                ) {
-                    repository.saveReceipt(
-                        receipt = MonthlyReceipt(
-                            period = period.trim(),
-                            externalReadingDate = externalDate.trim(),
-                            supplyNumber = supplyNumber.trim(),
-                            externalKwh = externalKwh.toDoubleValue(),
-                            monthlyBill = monthlyBill.toDoubleValue(),
-                            priceKwhUpTo30 = when (tariffMode) {
-                                TARIFF_SINGLE -> singleKwhPrice.toDoubleValue()
-                                TARIFF_TWO_BLOCKS -> priceUpTo30.toDoubleValue()
-                                else -> 0.0
-                            },
-                            priceKwhOver30 = when (tariffMode) {
-                                TARIFF_SINGLE -> singleKwhPrice.toDoubleValue()
-                                TARIFF_TWO_BLOCKS -> priceOver30.toDoubleValue()
-                                else -> 0.0
-                            },
-                            fixedCharge = fixedCharge.toDoubleValue(),
-                            maintenance = if (splitMaintenanceReplacement) {
-                                maintenanceOnly.toDoubleValue() + replacementOnly.toDoubleValue()
-                            } else {
-                                maintenance.toDoubleValue()
-                            },
-                            publicLighting = publicLighting.toDoubleValue(),
-                            ruralElectrification = if (includeRuralLaw) ruralElectrification.toDoubleValue() else 0.0,
-                            notes = notes.trim()
-                        ),
-                        originalPeriod = editingOriginalPeriod.ifBlank { null }
-                    )
-                    editingOriginalPeriod = ""
-                }
-            }
-        }
-
-        item { SectionTitle("Recibos registrados") }
-
-        if (repository.receipts.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    icon = Icons.Default.DateRange,
-                    title = "Sin recibos guardados",
-                    message = "Importa un PDF o registra manualmente el primer recibo mensual."
-                )
-            }
-        }
-
-        items(repository.receipts, key = { it.period }) { receipt ->
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(receipt.period, fontWeight = FontWeight.SemiBold)
-                        Text("Recibo: ${receipt.monthlyBill.money()} - kWh: ${receipt.externalKwh.kwh()}")
-                        Text(
-                            if (receipt.priceKwhUpTo30 > 0.0 && receipt.priceKwhOver30 > 0.0) {
-                                if (receipt.priceKwhUpTo30 == receipt.priceKwhOver30) {
-                                    "Tarifa única: ${receipt.priceKwhUpTo30.decimal()}"
-                                } else {
-                                    "Tarifas: ${receipt.priceKwhUpTo30.decimal()} / ${receipt.priceKwhOver30.decimal()}"
-                                }
-                            } else {
-                                "Tarifas: precio promedio estimado"
-                            }
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            editingOriginalPeriod = receipt.period
-                            period = receipt.period
-                            externalDate = receipt.externalReadingDate
-                            supplyNumber = receipt.supplyNumber
-                            externalKwh = receipt.externalKwh.input()
-                            monthlyBill = receipt.monthlyBill.input()
-                            singleKwhPrice = if (receipt.priceKwhUpTo30 == receipt.priceKwhOver30) receipt.priceKwhUpTo30.input() else ""
-                            priceUpTo30 = receipt.priceKwhUpTo30.input()
-                            priceOver30 = receipt.priceKwhOver30.input()
-                            fixedCharge = receipt.fixedCharge.input()
-                            maintenance = receipt.maintenance.input()
-                            maintenanceOnly = ""
-                            replacementOnly = ""
-                            splitMaintenanceReplacement = false
-                            publicLighting = receipt.publicLighting.input()
-                            ruralElectrification = receipt.ruralElectrification.input()
-                            tariffMode = when {
-                                receipt.priceKwhUpTo30 <= 0.0 && receipt.priceKwhOver30 <= 0.0 -> TARIFF_ESTIMATED
-                                receipt.priceKwhUpTo30 == receipt.priceKwhOver30 -> TARIFF_SINGLE
-                                else -> TARIFF_TWO_BLOCKS
-                            }
-                            includeRuralLaw = receipt.ruralElectrification > 0.0
-                            notes = receipt.notes
-                        }
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = "Editar recibo")
-                    }
-                    IconButton(
-                        onClick = { pendingDeleteReceipt = receipt }
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar recibo")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReadingsScreen(repository: ElectricRepository, modifier: Modifier = Modifier) {
-    var editingId by rememberSaveable { mutableStateOf("") }
-    var period by rememberSaveable { mutableStateOf(repository.receipts.firstOrNull()?.period ?: currentPeriod()) }
-    var userId by rememberSaveable {
-        mutableStateOf(
-            repository.users.firstOrNull { it.isActiveInPeriod(period) && !it.isResidualInPeriod(period) }?.userId
-                .orEmpty()
-        )
-    }
-    var internalDate by rememberSaveable { mutableStateOf("") }
-    var previousReading by rememberSaveable { mutableStateOf("") }
-    var currentReading by rememberSaveable { mutableStateOf("") }
-    var notes by rememberSaveable { mutableStateOf("") }
-    var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    var pendingDeleteReading by remember { mutableStateOf<MeterReading?>(null) }
-    val eligible = repository.users.filter { it.isActiveInPeriod(period) && !it.isResidualInPeriod(period) }
-    val readingWarnings = ReadingEntry.warnings(period, internalDate, previousReading.toNullableDoubleValue(), currentReading.toNullableDoubleValue()) +
-        listOfNotNull(
-            "Selecciona un usuario activo con medidor propio.".takeIf { eligible.none { it.userId == userId } },
-            "Ya existe una lectura para este usuario y periodo. Edita la lectura registrada.".takeIf {
-                repository.readings.any { it.userId == userId && it.period == period && it.id != editingId }
-            }
-        )
-
-    fun applyPreviousReadingSuggestion(nextUserId: String = userId, nextDate: String = internalDate) {
-        previousReading = ReadingEntry.previous(repository.readings, nextUserId, nextDate, editingId)?.input().orEmpty()
-    }
-
-    if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = internalDate.toDateMillisOrNull() ?: LocalDate.now().toDateMillis()
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { selectedMillis ->
-                            val selectedDate = selectedMillis.toIsoDate()
-                            if (internalDate != selectedDate) {
-                                internalDate = selectedDate
-                                applyPreviousReadingSuggestion(nextDate = selectedDate)
-                            }
-                        }
-                        showDatePicker = false
-                    }
-                ) {
-                    Text("Aceptar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancelar")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
-
-    pendingDeleteReading?.let { reading ->
-        ConfirmActionDialog(
-            title = "Eliminar lectura",
-            message = "Se eliminara la lectura de ${reading.userId} del periodo ${reading.period}.",
-            onDismiss = { pendingDeleteReading = null },
-            onConfirm = {
-                repository.deleteReading(reading)
-                pendingDeleteReading = null
-            }
-        )
-    }
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            FormCard(title = "Lectura interna") {
-                FormSectionLabel("Usuario y fecha")
-                TextInput("Periodo (AAAA-MM)", period) { period = it }
-                UserDropdown("Usuario", userId, eligible.map { UserOption(it.userId, "${it.name} (${it.userId})") }) { next ->
-                    if (userId != next) {
-                        userId = next
-                        currentReading = ""
-                        applyPreviousReadingSuggestion(nextUserId = next)
-                    }
-                }
-                FormSectionLabel("Lectura")
-                Button(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.DateRange, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (internalDate.isBlank()) "Elegir fecha de lectura" else "Fecha de lectura: $internalDate")
-                }
-                DecimalInput("Lectura anterior", previousReading) { previousReading = it }
-                DecimalInput("Lectura actual", currentReading) { currentReading = it }
-                TextInput("Observaciones", notes, singleLine = false) { notes = it }
-                if (readingWarnings.isNotEmpty() && (internalDate.isNotBlank() || currentReading.isNotBlank() || eligible.isEmpty())) {
-                    ValidationWarningsCard(readingWarnings)
-                }
-                SaveButton(
-                    enabled = readingWarnings.isEmpty(),
-                    text = "Guardar lectura"
-                ) {
-                    repository.saveReading(
-                        MeterReading(
-                            id = editingId,
-                            period = period.trim(),
-                            userId = userId.trim(),
-                            isResidual = false,
-                            internalReadingDate = internalDate.trim(),
-                            previousReading = previousReading.toNullableDoubleValue(),
-                            currentReading = currentReading.toNullableDoubleValue(),
-                            notes = notes.trim()
-                        )
-                    )
-                    editingId = ""
-                    previousReading = ""
-                    currentReading = ""
-                    notes = ""
-                }
-            }
-        }
-
-        item { SectionTitle("Lecturas registradas") }
-
-        if (repository.readings.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    icon = Icons.Default.Edit,
-                    title = "Sin lecturas internas",
-                    message = "Registra una lectura por usuario para activar el resumen del periodo."
-                )
-            }
-        }
-
-        items(repository.readings, key = { it.id }) { reading ->
-            val user = repository.users.firstOrNull { it.userId == reading.userId }
-            val isResidualUserInReadingPeriod = user?.isResidualInPeriod(reading.period) == true
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("${reading.period} - ${reading.userId}", fontWeight = FontWeight.SemiBold)
-                        Text(user?.name.orEmpty().ifBlank { "Usuario no encontrado" })
-                        Text(if (isResidualUserInReadingPeriod) "Usuario residual" else "Lectura directa")
-                        Text("Anterior: ${reading.previousReading?.input().orEmpty()}  Actual: ${reading.currentReading?.input().orEmpty()}")
-                    }
-                    IconButton(
-                        onClick = {
-                            editingId = reading.id
-                            period = reading.period
-                            userId = reading.userId
-                            internalDate = reading.internalReadingDate
-                            previousReading = reading.previousReading?.input().orEmpty()
-                            currentReading = reading.currentReading?.input().orEmpty()
-                            notes = reading.notes
-                        }
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = "Editar lectura")
-                    }
-                    IconButton(onClick = { pendingDeleteReading = reading }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar lectura")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ParticipantChips(
-    users: List<ElectricUser>,
-    selectedIds: List<String>,
-    onToggle: (ElectricUser, Boolean) -> Unit
-) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        users.forEach { user ->
-            val selected = user.userId in selectedIds
-            FilterChip(
-                selected = selected,
-                onClick = { onToggle(user, !selected) },
-                label = { Text(user.name.ifBlank { user.userId }) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.Person,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                shape = RoundedCornerShape(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ServiceAvatar(serviceName: String) {
-    Box(
-        modifier = Modifier
-            .size(42.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = serviceIcon(serviceName),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-private fun serviceIcon(serviceName: String): ImageVector {
-    val normalized = serviceName.lowercase(Locale.US)
-    return when {
-        "agua" in normalized || "sedapal" in normalized -> Icons.Default.WaterDrop
-        "internet" in normalized -> Icons.Default.Wifi
-        "netflix" in normalized || "hbo" in normalized || "disney" in normalized || "streaming" in normalized -> Icons.Default.Movie
-        "otro" in normalized -> Icons.Default.Public
-        else -> Icons.Default.AttachMoney
-    }
-}
-
-@Composable
-private fun ServicesScreen(repository: ElectricRepository, modifier: Modifier = Modifier) {
-    var editingId by rememberSaveable { mutableStateOf("") }
-    var period by rememberSaveable { mutableStateOf(repository.receipts.firstOrNull()?.period ?: currentPeriod()) }
-    var selectedService by rememberSaveable { mutableStateOf(serviceOptions.first()) }
-    var customServiceName by rememberSaveable { mutableStateOf("") }
-    var amount by rememberSaveable { mutableStateOf("") }
-    var isActive by rememberSaveable { mutableStateOf(true) }
-    var splitCost by rememberSaveable { mutableStateOf(true) }
-    var participantCount by rememberSaveable {
-        mutableStateOf(repository.users.count { it.isActiveInPeriod(period) }.coerceAtLeast(1).toString())
-    }
-    var participantUserIdsRaw by rememberSaveable { mutableStateOf("") }
-    var notes by rememberSaveable { mutableStateOf("") }
-    var pendingDeleteService by remember { mutableStateOf<ServiceExpense?>(null) }
-    val serviceName = selectedServiceName(selectedService, customServiceName)
-    val visibleServices = repository.serviceExpenses.filter { it.amount > 0.0 }
-    val selectedParticipantIds = participantUserIdsRaw.toParticipantIds()
-    val activeUsersForService = repository.users.filter { it.isActiveInPeriod(period) }
-
-    pendingDeleteService?.let { service ->
-        ConfirmActionDialog(
-            title = "Eliminar servicio",
-            message = "Se eliminara ${service.name} del periodo ${service.period}.",
-            onDismiss = { pendingDeleteService = null },
-            onConfirm = {
-                repository.deleteServiceExpense(service)
-                pendingDeleteService = null
-            }
-        )
-    }
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            FormCard(title = "Servicios y otros gastos") {
-                FormSectionLabel("Datos del servicio")
-                TextInput("Periodo (YYYY-MM)", period) { period = it }
-                PeriodDropdown(
-                    label = "Servicio",
-                    selected = selectedService,
-                    options = serviceOptions,
-                    onSelected = { selected ->
-                        selectedService = selected
-                        if (selected != OTHER_SERVICE_OPTION) customServiceName = ""
-                    }
-                )
-                if (selectedService == OTHER_SERVICE_OPTION) {
-                    TextInput("Nombre del servicio", customServiceName) { customServiceName = it }
-                }
-                DecimalInput("Monto total S/", amount) { amount = it }
-                FormSectionLabel("Distribucion")
-                ToggleRow("Activo", isActive) { isActive = it }
-                ToggleRow("Dividir costo", splitCost) { splitCost = it }
-                if (splitCost) {
-                    DecimalInput("Usuarios que usan/pagan", participantCount) { participantCount = it }
-                    if (activeUsersForService.isNotEmpty()) {
-                        Text("Participantes especificos", style = MaterialTheme.typography.labelLarge)
-                        ParticipantChips(
-                            users = activeUsersForService,
-                            selectedIds = selectedParticipantIds,
-                            onToggle = { user, checked ->
-                                participantUserIdsRaw = selectedParticipantIds
-                                    .toMutableSet()
-                                    .apply {
-                                        if (checked) add(user.userId) else remove(user.userId)
-                                    }
-                                    .sorted()
-                                    .joinToString("|")
-                                val selectedCount = participantUserIdsRaw.toParticipantIds().size
-                                if (selectedCount > 0) participantCount = selectedCount.toString()
-                            }
-                        )
-                    }
-                }
-                TextInput("Notas", notes, singleLine = false) { notes = it }
-                SaveButton(
-                    enabled = period.isNotBlank() && serviceName.isNotBlank() && amount.toDoubleValue() > 0.0,
-                    text = if (editingId.isBlank()) "Guardar servicio" else "Actualizar servicio"
-                ) {
-                    repository.saveServiceExpense(
-                        ServiceExpense(
-                            id = editingId,
-                            period = period.trim(),
-                            name = serviceName,
-                            amount = amount.toDoubleValue(),
-                            isActive = isActive,
-                            splitCost = splitCost,
-                            participantCount = if (splitCost) selectedParticipantIds.size.takeIf { it > 0 } ?: participantCount.toIntValue() else 1,
-                            participantUserIds = if (splitCost) selectedParticipantIds else emptyList(),
-                            notes = notes.trim()
-                        )
-                    )
-                    editingId = ""
-                    selectedService = serviceOptions.first()
-                    customServiceName = ""
-                    amount = ""
-                    isActive = true
-                    splitCost = true
-                    participantCount = repository.users.count { it.isActiveInPeriod(period) }.coerceAtLeast(1).toString()
-                    participantUserIdsRaw = ""
-                    notes = ""
-                }
-            }
-        }
-
-        item { SectionTitle("Servicios registrados") }
-
-        if (visibleServices.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    icon = Icons.Default.AttachMoney,
-                    title = "Sin servicios con monto",
-                    message = "Agrega internet, agua, streaming u otro gasto para incluirlo en el resumen."
-                )
-            }
-        }
-
-        items(visibleServices, key = { it.id }) { service ->
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ServiceAvatar(service.name)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${service.period} - ${service.name}", fontWeight = FontWeight.SemiBold)
-                        Text("Monto: ${service.amount.money()}")
-                        Text(
-                            if (service.splitCost) {
-                                "Divide entre ${service.serviceParticipantCount()} usuario(s): ${safeServiceShare(service).money()} c/u"
-                            } else {
-                                "No dividido"
-                            }
-                        )
-                        if (service.participantUserIds.isNotEmpty()) {
-                            Text("Participantes: ${service.participantUserIds.joinToString(", ")}")
-                        }
-                        Text(if (service.isActive) "Activo" else "Inactivo")
-                        if (service.notes.isNotBlank()) Text(service.notes)
-                    }
-                    Switch(
-                        checked = service.isActive,
-                        onCheckedChange = { checked ->
-                            repository.saveServiceExpense(service.copy(isActive = checked))
-                        }
-                    )
-                    IconButton(
-                        onClick = {
-                            editingId = service.id
-                            period = service.period
-                            val option = matchingServiceOption(service.name)
-                            selectedService = option
-                            customServiceName = if (option == OTHER_SERVICE_OPTION) service.name else ""
-                            amount = service.amount.input()
-                            isActive = service.isActive
-                            splitCost = service.splitCost
-                            participantCount = service.participantCount.toString()
-                            participantUserIdsRaw = service.participantUserIds.joinToString("|")
-                            notes = service.notes
-                        }
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = "Editar servicio")
-                    }
-                    IconButton(onClick = { pendingDeleteService = service }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar servicio")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummaryScreen(
-    repository: ElectricRepository,
-    modifier: Modifier = Modifier,
-    onOpenReceipt: () -> Unit = {},
-    onOpenReadings: () -> Unit = {},
-    onOpenUsers: () -> Unit = {},
-    onOpenSync: () -> Unit = {},
-    syncConfigured: Boolean = false
-) {
-    val context = LocalContext.current
-    val uiPrefs = remember { context.getSharedPreferences("control_electrico_ui", Context.MODE_PRIVATE) }
-    var showQuickStart by rememberSaveable {
-        mutableStateOf(!uiPrefs.getBoolean(KEY_QUICK_START_DISMISSED, false))
-    }
-    var period by rememberSaveable { mutableStateOf(repository.receipts.firstOrNull()?.period ?: currentPeriod()) }
-    var selectedUserId by rememberSaveable { mutableStateOf(ALL_USERS_OPTION) }
-    var pendingPaymentUserId by rememberSaveable { mutableStateOf<String?>(null) }
-    val exportScope = rememberCoroutineScope()
-    var pendingPdf by remember { mutableStateOf<ByteArray?>(null) }
-    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        val bytes = pendingPdf
-        pendingPdf = null
-        if (uri != null) exportScope.launch { writeExport(context, uri, bytes) }
-    }
-    val users = repository.users.toList()
-    val receipts = repository.receipts.toList()
-    val readings = repository.readings.toList()
-    val services = repository.serviceExpenses.toList()
-    val payments = repository.payments.toList()
-    val settings = repository.settings.value
-    val periodOptions = remember(receipts, readings) {
-        val periodsWithReadings = readings
-            .map { it.period }
-            .filter { it.isNotBlank() }
-            .toSet()
-
-        receipts
-            .map { it.period }
-            .filter { it.isNotBlank() && it in periodsWithReadings }
-            .distinct()
-            .sortedDescending()
-    }
-    val selectedPeriod = when {
-        periodOptions.isEmpty() -> ""
-        period in periodOptions -> period
-        else -> periodOptions.first()
-    }
-    val receipt = receipts.firstOrNull { it.period == selectedPeriod }
-    val summariesByPeriod = remember(periodOptions, users, receipts, readings, services, settings) {
-        periodOptions.associateWith { summaryPeriod ->
-            ElectricCalculator.calculatePeriod(
-                period = summaryPeriod,
-                users = users,
-                receipt = receipts.firstOrNull { it.period == summaryPeriod },
-                readings = readings,
-                services = services,
-                settings = settings
-            )
-        }
-    }
-    val summary = summariesByPeriod[selectedPeriod] ?: ElectricCalculator.calculatePeriod(
-        period = selectedPeriod,
-        users = users,
-        receipt = receipt,
-        readings = readings,
-        services = services,
-        settings = settings
-    )
-    val paymentBalances = remember(summariesByPeriod, payments) {
-        PaymentLedger.calculate(summariesByPeriod, payments)
-    }
-    val userOptions = remember(summary.results) {
-        listOf(UserOption(ALL_USERS_OPTION, "Todos los usuarios")) +
-            summary.results.map { result ->
-                UserOption(
-                    id = result.userId,
-                    label = "${result.userId} - ${result.userName.ifBlank { "Sin nombre" }}"
-                )
-            }
-    }
-    val selectedUser = if (userOptions.any { it.id == selectedUserId }) {
-        selectedUserId
-    } else {
-        ALL_USERS_OPTION
-    }
-    val visibleResults = if (selectedUser == ALL_USERS_OPTION) {
-        summary.results
-    } else {
-        summary.results.filter { it.userId == selectedUser }
-    }
-    val isUserSummary = selectedUser != ALL_USERS_OPTION
-    val selectedResult = visibleResults.firstOrNull()
-    val selectedPaymentBalance = if (isUserSummary) selectedResult?.let {
-        paymentBalances[selectedPeriod to it.userId]
-    } else null
-    val generalPaymentTotal = remember(selectedPeriod, summary, paymentBalances) {
-        PaymentLedger.outstandingTotalForPeriod(
-            period = selectedPeriod,
-            summary = summary,
-            balances = paymentBalances
-        )
-    }
-    val selectedUserLabel = userOptions.firstOrNull { it.id == selectedUser }?.label ?: "Todos los usuarios"
-    val activeServices = remember(selectedPeriod, services) {
-        services.filter { it.period == selectedPeriod && it.isActive && it.amount > 0.0 }
-    }
-    val previousPeriod = periodOptions
-        .sortedDescending()
-        .dropWhile { it != selectedPeriod }
-        .drop(1)
-        .firstOrNull()
-    val previousSummary = previousPeriod?.let { summariesByPeriod[it] }
-    val validationWarnings = remember(selectedPeriod, receipt, users, readings, services, summary) {
-        buildValidationWarnings(
-            period = selectedPeriod,
-            users = users,
-            receipt = receipt,
-            readings = readings,
-            services = services,
-            summary = summary
-        )
-    }
-    val selectedServiceTotal = if (isUserSummary) {
-        activeServices.sumOf { serviceDisplayAmount(it, selectedUser) }
-    } else {
-        summary.serviceExpensesTotal
-    }
-    val chartPoints = remember(selectedUser, periodOptions, users, receipts, readings, services, settings) {
-        buildConsumptionPoints(
-            periods = periodOptions,
-            selectedUserId = selectedUser,
-            users = users,
-            receipts = receipts,
-            readings = readings,
-            services = services,
-            settings = settings
-        )
-    }
-
-    pendingPaymentUserId?.let { userId ->
-        val result = summary.results.firstOrNull { it.userId == userId }
-        val balance = paymentBalances[selectedPeriod to userId]
-        if (result != null && balance != null) {
-            PaymentRegistrationDialog(
-                result = result,
-                balance = balance,
-                existingPayment = payments.firstOrNull {
-                    it.period == selectedPeriod && it.userId == userId
-                },
-                onDismiss = { pendingPaymentUserId = null },
-                onSave = { payment ->
-                    repository.savePayment(payment)
-                    pendingPaymentUserId = null
-                },
-                onClear = {
-                    repository.deletePayment(selectedPeriod, userId)
-                    pendingPaymentUserId = null
-                }
-            )
-        }
-    }
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (showQuickStart) {
-            item {
-                QuickStartCard(
-                    hasReceipt = receipts.isNotEmpty(),
-                    hasReading = readings.isNotEmpty(),
-                    hasUsers = users.isNotEmpty(),
-                    syncConfigured = syncConfigured,
-                    onOpenReceipt = onOpenReceipt,
-                    onOpenReadings = onOpenReadings,
-                    onOpenUsers = onOpenUsers,
-                    onOpenSync = onOpenSync,
-                    onDismiss = {
-                        showQuickStart = false
-                        uiPrefs.edit().putBoolean(KEY_QUICK_START_DISMISSED, true).apply()
-                    }
-                )
-            }
-        }
-
-        item {
-            SummaryDashboardCard(
-                periodOptions = periodOptions,
-                selectedPeriod = selectedPeriod,
-                onPeriodSelected = { period = it },
-                userOptions = userOptions,
-                selectedUser = selectedUser,
-                onUserSelected = { selectedUserId = it },
-                summary = summary,
-                selectedResult = selectedResult,
-                selectedPaymentBalance = selectedPaymentBalance,
-                generalPaymentTotal = generalPaymentTotal,
-                activeServices = activeServices,
-                selectedServiceTotal = selectedServiceTotal,
-                isUserSummary = isUserSummary,
-                canDownloadPdf = visibleResults.isNotEmpty(),
-                onShareImage = {
-                    val result = selectedResult
-                    if (result != null) {
-                        runCatching {
-                            shareUserSummaryImage(
-                                context = context,
-                                period = selectedPeriod,
-                                result = result,
-                                balance = selectedPaymentBalance,
-                                activeServices = activeServices
-                            )
-                        }.onFailure { error ->
-                            Toast.makeText(
-                                context,
-                                "No se pudo compartir la imagen: ${error.message}",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                },
-                onDownloadPdf = {
-                    pendingPdf = buildSummaryPdfBytes(
-                        period = selectedPeriod,
-                        userLabel = selectedUserLabel,
-                        summary = summary,
-                        results = visibleResults,
-                        activeServices = activeServices,
-                        chartPoints = chartPoints,
-                        selectedUserId = selectedUser,
-                        paymentBalances = paymentBalances
-                    )
-                    pdfLauncher.launch("resumen_${selectedPeriod}_${selectedUserLabel.fileNameSafe()}.pdf")
-                }
-            )
-        }
-
-        if (validationWarnings.isNotEmpty()) {
-            item {
-                ValidationWarningsCard(validationWarnings)
-            }
-        }
-
-        item {
-            HistoryInsightsCard(
-                summary = summary,
-                previousSummary = previousSummary,
-                activeServices = activeServices
-            )
-        }
-
-        item {
-            FormCard(title = "Consumo electrico") {
-                ConsumptionChart(chartPoints)
-            }
-        }
-
-        item { SectionTitle("Pagos por usuario") }
-
-        if (summary.results.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    icon = Icons.Default.List,
-                    title = "Resumen pendiente",
-                    message = "Guarda un recibo y al menos una lectura para calcular los pagos."
-                )
-            }
-        }
-
-        items(visibleResults, key = { it.userId }) { result ->
-            PaymentCard(
-                result = result,
-                activeServices = activeServices,
-                userSummary = isUserSummary,
-                paymentBalance = paymentBalances[selectedPeriod to result.userId],
-                onManagePayment = { pendingPaymentUserId = result.userId }
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun QuickStartCard(
-    hasReceipt: Boolean,
-    hasReading: Boolean,
-    hasUsers: Boolean,
-    syncConfigured: Boolean,
-    onOpenReceipt: () -> Unit,
-    onOpenReadings: () -> Unit,
-    onOpenUsers: () -> Unit,
-    onOpenSync: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Inicio rápido", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text(
-                        "Completa estos pasos para obtener tu primer resumen.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            QuickStartStepRow(
-                icon = Icons.Default.Person,
-                title = "Usuarios",
-                message = "Revisa usuarios activos y define si uno es residual.",
-                completed = hasUsers
-            )
-            QuickStartStepRow(
-                icon = Icons.Default.Speed,
-                title = "Recibo",
-                message = "Carga el PDF o registra el recibo del mes.",
-                completed = hasReceipt
-            )
-            QuickStartStepRow(
-                icon = Icons.Default.Edit,
-                title = "Lecturas",
-                message = "Ingresa las lecturas internas del periodo.",
-                completed = hasReading
-            )
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(onClick = onOpenReceipt, shape = RoundedCornerShape(22.dp)) {
-                    Icon(Icons.Default.Speed, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Recibo")
-                }
-                OutlinedButton(onClick = onOpenReadings, shape = RoundedCornerShape(22.dp)) {
-                    Icon(Icons.Default.Edit, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Lecturas")
-                }
-                OutlinedButton(onClick = onOpenUsers, shape = RoundedCornerShape(22.dp)) {
-                    Icon(Icons.Default.Person, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Usuarios")
-                }
-                OutlinedButton(onClick = onOpenSync, shape = RoundedCornerShape(22.dp)) {
-                    Icon(if (syncConfigured) Icons.Default.CloudUpload else Icons.Default.CloudOff, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (syncConfigured) "Cuenta" else "Sincronizar")
-                }
-            }
-
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text("No volver a mostrar")
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickStartStepRow(
-    icon: ImageVector,
-    title: String,
-    message: String,
-    completed: Boolean
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Icon(
-            imageVector = if (completed) Icons.Default.CheckCircle else icon,
-            contentDescription = null,
-            tint = if (completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-        }
-        Text(
-            text = if (completed) "Listo" else "Pendiente",
-            color = if (completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
-private fun ValidationWarningsCard(warnings: List<String>) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Alertas de revision", fontWeight = FontWeight.SemiBold)
-            }
-            warnings.forEach { warning ->
-                Text("- $warning", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun HistoryInsightsCard(
-    summary: PeriodSummary,
-    previousSummary: PeriodSummary?,
-    activeServices: List<ServiceExpense>
-) {
-    FormCard(title = "Historial y comparacion") {
-        val topConsumer = summary.results.maxByOrNull { it.consumptionKwh }
-        if (previousSummary == null || previousSummary.results.isEmpty()) {
-            Text(
-                text = "Aun no hay un periodo anterior comparable.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            val consumptionDelta = summary.results.sumOf { it.consumptionKwh } -
-                previousSummary.results.sumOf { it.consumptionKwh }
-            val paymentDelta = summary.totalAssignedWithServices - previousSummary.totalAssignedWithServices
-            MetricRow("Consumo vs periodo anterior", consumptionDelta.kwhSigned())
-            MetricRow("Pago vs periodo anterior", paymentDelta.moneySigned())
-        }
-        MetricRow("Mayor consumo", topConsumer?.let { "${it.userName.ifBlank { it.userId }} - ${it.consumptionKwh.kwh()}" } ?: "Sin datos")
-        MetricRow("Servicios activos", activeServices.size.toString())
-        MetricRow("Total servicios", activeServices.sumOf { it.amount }.money())
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SummaryDashboardCard(
-    periodOptions: List<String>,
-    selectedPeriod: String,
-    onPeriodSelected: (String) -> Unit,
-    userOptions: List<UserOption>,
-    selectedUser: String,
-    onUserSelected: (String) -> Unit,
-    summary: PeriodSummary,
-    selectedResult: PaymentResult?,
-    selectedPaymentBalance: PaymentBalance?,
-    generalPaymentTotal: Double,
-    activeServices: List<ServiceExpense>,
-    selectedServiceTotal: Double,
-    isUserSummary: Boolean,
-    canDownloadPdf: Boolean,
-    onShareImage: () -> Unit,
-    onDownloadPdf: () -> Unit
-) {
-    val dashboardTotal = if (isUserSummary && selectedResult != null) {
-        selectedPaymentBalance?.outstandingAmount()
-            ?: (selectedResult.finalTotal + selectedServiceTotal)
-    } else {
-        generalPaymentTotal
-    }
-    val dashboardLabel = if (isUserSummary) "Total a pagar" else "Total general del periodo"
-    val userServices = if (selectedResult != null) {
-        activeServices
-            .map { service -> service to serviceShareForUser(service, selectedResult.userId) }
-            .filter { (_, amount) -> amount > 0.0 }
-    } else {
-        emptyList()
-    }
-
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(dashboardLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                text = dashboardTotal.money(),
-                style = MaterialTheme.typography.titleLarge,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DashboardMetricChip(
-                    icon = Icons.Default.Speed,
-                    label = if (isUserSummary) "Consumo" else "Usuarios",
-                    value = if (isUserSummary) {
-                        selectedResult?.consumptionKwh?.kwh() ?: "0.00 kWh"
-                    } else {
-                        summary.participants.toString()
-                    }
-                )
-                DashboardMetricChip(
-                    icon = Icons.Default.AttachMoney,
-                    label = if (isUserSummary) "Electricidad" else "Recibo asignado",
-                    value = if (isUserSummary) {
-                        selectedResult?.finalTotal?.money() ?: "S/ 0.00"
-                    } else {
-                        summary.totalAssigned.money()
-                    }
-                )
-                DashboardMetricChip(
-                    icon = Icons.Default.List,
-                    label = "Servicios",
-                    value = if (isUserSummary) selectedServiceTotal.money() else summary.serviceExpensesTotal.money()
-                )
-            }
-
-            if (periodOptions.isEmpty()) {
-                EmptyStateCard(
-                    icon = Icons.Default.DateRange,
-                    title = "Sin periodo disponible",
-                    message = "Registra un recibo y al menos una lectura para habilitar el resumen."
-                )
-            } else {
-                PeriodDropdown(
-                    label = "Periodo",
-                    selected = selectedPeriod,
-                    options = periodOptions,
-                    onSelected = onPeriodSelected
-                )
-            }
-
-            if (userOptions.size > 1) {
-                UserDropdown(
-                    label = "Usuario",
-                    selected = selectedUser,
-                    options = userOptions,
-                    onSelected = onUserSelected
-                )
-            }
-
-            if (isUserSummary && selectedResult != null) {
-                MetricRow("Consumo en kWh", selectedResult.consumptionKwh.kwh())
-                MetricRow("Total a pagar por consumo eléctrico", selectedResult.finalTotal.money())
-                if (userServices.isNotEmpty()) {
-                    Divider()
-                    Text("Servicios incluidos", fontWeight = FontWeight.SemiBold)
-                    userServices.forEach { (service, amount) ->
-                        ServiceAmountRow(service, amount)
-                    }
-                }
-                selectedPaymentBalance?.let { balance ->
-                    if (balance.previousBalance > 0.0) {
-                        Divider()
-                        Text("Deudas de pagos anteriores", fontWeight = FontWeight.SemiBold)
-                        balance.previousDebtItems.forEach { item ->
-                            DebtPeriodRow(item)
-                        }
-                        MetricRow("Total de deuda anterior", balance.previousBalance.money())
-                    }
-                    MetricRow("Estado de pago", balance.status.displayName())
-                    if (balance.status != null) {
-                        MetricRow("Monto pagado", balance.amountPaid.money())
-                    }
-                }
-                Divider()
-                MetricRow("Total a pagar", dashboardTotal.money(), important = true)
-            } else {
-                MetricRow("Estado residual", summary.residualStatus)
-                if (summary.thresholdKwhPerUser > 0.0) {
-                    MetricRow("Umbral individual", summary.thresholdKwhPerUser.kwh())
-                }
-                MetricRow("Cargos fijos por usuario", summary.fixedChargesPerUser.money())
-                MetricRow("Electrificación Rural (Ley N° 28749) por usuario", summary.ruralElectrificationPerUser.money())
-                if (activeServices.isNotEmpty()) {
-                    Divider()
-                    Text("Servicios adicionales", fontWeight = FontWeight.SemiBold)
-                    activeServices.forEach { service ->
-                        ServiceAmountRow(service, service.amount)
-                    }
-                }
-                Divider()
-                MetricRow("Diferencia recibo - total", summary.receiptDifference.money())
-            }
-
-            if (isUserSummary && selectedResult != null) {
-                OutlinedButton(
-                    onClick = onShareImage,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp)
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Compartir resumen como imagen")
-                }
-            }
-
-            Button(
-                enabled = canDownloadPdf,
-                onClick = onDownloadPdf,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp)
-            ) {
-                Icon(Icons.Default.Save, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Descargar PDF")
-            }
-        }
-    }
-}
-
-@Composable
-private fun DashboardMetricChip(
-    icon: ImageVector,
-    label: String,
-    value: String
-) {
-    Row(
-        modifier = Modifier
-            .width(156.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
-        Column {
-            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            Text(value, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
-private fun ServiceAmountRow(service: ServiceExpense, amount: Double) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        ServiceAvatar(service.name)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(service.summaryServiceName(), fontWeight = FontWeight.Medium)
-            Text(
-                text = if (service.splitCost) "Servicio dividido" else "Servicio completo",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp
-            )
-        }
-        Text(amount.money(), fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun DebtPeriodRow(item: DebtItem) {
-    val paid = (item.originalAmount - item.remainingAmount).coerceAtLeast(0.0)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.42f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text("Periodo ${item.period}", fontWeight = FontWeight.Medium)
-            Text(
-                if (paid > 0.005) {
-                    "Original ${item.originalAmount.money()} - abonado ${paid.money()}"
-                } else {
-                    "Original ${item.originalAmount.money()} - sin abonos"
-                },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp
-            )
-        }
-        Text(item.remainingAmount.money(), fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun EmptyStateCard(
-    icon: ImageVector,
-    title: String,
-    message: String
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun PaymentCard(
-    result: PaymentResult,
-    activeServices: List<ServiceExpense>,
-    userSummary: Boolean,
-    paymentBalance: PaymentBalance?,
-    onManagePayment: () -> Unit
-) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = "${result.userId} - ${result.userName.ifBlank { "Sin nombre" }}",
-                fontWeight = FontWeight.SemiBold
-            )
-            if (userSummary) {
-                val userServices = activeServices
-                    .map { service -> service to serviceShareForUser(service, result.userId) }
-                    .filter { (_, amount) -> amount > 0.0 }
-                MetricRow("Consumo en kWh", result.consumptionKwh.kwh())
-                MetricRow("Total a pagar por consumo eléctrico", result.finalTotal.money())
-                userServices.forEach { (service, amount) ->
-                    MetricRow(service.summaryServiceName(), amount.money())
-                }
-                Divider()
-                MetricRow(
-                    "Total del periodo",
-                    paymentBalance?.currentPeriodAmount?.money()
-                        ?: (result.finalTotal + userServices.sumOf { (_, amount) -> amount }).money(),
-                    important = true
-                )
-            } else {
-                Text(if (result.isResidual) "Pago residual" else "Pago por lectura interna")
-                MetricRow("Consumo", result.consumptionKwh.kwh())
-                MetricRow("Importe consumo", result.energyAmount.money())
-                MetricRow("Subtotal", result.subtotal.money())
-                MetricRow("IGV 18%", result.igv.money())
-                MetricRow("Total final", result.finalTotal.money(), important = true)
-                if (result.serviceShare > 0.0) {
-                    MetricRow("Otros gastos", result.serviceShare.money())
-                    MetricRow("Total con servicios", result.finalTotalWithServices.money(), important = true)
-                }
-            }
-            paymentBalance?.let { balance ->
-                Divider()
-                if (balance.previousBalance > 0.0) {
-                    Text("Deudas de pagos anteriores", fontWeight = FontWeight.SemiBold)
-                    balance.previousDebtItems.forEach { item ->
-                        DebtPeriodRow(item)
-                    }
-                    MetricRow("Total de deuda anterior", balance.previousBalance.money())
-                }
-                MetricRow("Estado de pago", balance.status.displayName())
-                if (balance.status != null) {
-                    MetricRow("Monto pagado", balance.amountPaid.money())
-                }
-                MetricRow("Saldo por pagar", balance.outstandingAmount().money(), important = true)
-            }
-            if (!userSummary && result.notes.isNotBlank()) {
-                Text(result.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Button(
-                onClick = onManagePayment,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Icon(Icons.Default.AttachMoney, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(if (paymentBalance?.status == null) "Registrar pago" else "Editar pago")
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PaymentRegistrationDialog(
-    result: PaymentResult,
-    balance: PaymentBalance,
-    existingPayment: UserPayment?,
-    onDismiss: () -> Unit,
-    onSave: (UserPayment) -> Unit,
-    onClear: () -> Unit
-) {
-    var selectedStatus by remember(existingPayment) {
-        mutableStateOf(existingPayment?.status)
-    }
-    var partialAmount by remember(existingPayment) {
-        mutableStateOf(existingPayment?.amountPaid?.input().orEmpty())
-    }
-    var paymentDate by remember(existingPayment) {
-        mutableStateOf(existingPayment?.paymentDate.orEmpty().ifBlank { LocalDate.now().toString() })
-    }
-    var notes by remember(existingPayment) {
-        mutableStateOf(existingPayment?.notes.orEmpty())
-    }
-    val partialValue = partialAmount.toDoubleOrNull() ?: 0.0
-    val canSave = selectedStatus != null &&
-        (selectedStatus != PaymentStatus.PARTIAL ||
-            (partialValue > 0.0 && partialValue < balance.totalDue))
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text("Pago de ${result.userName.ifBlank { result.userId }}")
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricRow("Periodo", balance.period)
-                MetricRow("Consumo y servicios", balance.currentPeriodAmount.money())
-                if (balance.previousBalance > 0.0) {
-                    MetricRow("Saldo anterior", balance.previousBalance.money())
-                }
-                MetricRow("Total comprometido", balance.totalDue.money(), important = true)
-
-                Text("Estado", fontWeight = FontWeight.SemiBold)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(
-                        PaymentStatus.PAID,
-                        PaymentStatus.PARTIAL,
-                        PaymentStatus.UNPAID
-                    ).forEach { status ->
-                        FilterChip(
-                            selected = selectedStatus == status,
-                            onClick = { selectedStatus = status },
-                            label = { Text(status.displayName()) }
-                        )
-                    }
-                }
-
-                if (selectedStatus == PaymentStatus.PARTIAL) {
-                    OutlinedTextField(
-                        value = partialAmount,
-                        onValueChange = { partialAmount = it },
-                        label = { Text("Monto pagado parcialmente") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        supportingText = {
-                            Text("Debe ser mayor a S/ 0.00 y menor a ${balance.totalDue.money()}")
-                        }
-                    )
-                }
-                TextInput("Fecha de pago", paymentDate) { paymentDate = it }
-                TextInput("Notas", notes) { notes = it }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = canSave,
-                onClick = {
-                    val status = selectedStatus ?: return@TextButton
-                    onSave(
-                        UserPayment(
-                            id = existingPayment?.id ?: "${balance.period}|${result.userId}",
-                            period = balance.period,
-                            userId = result.userId,
-                            status = status,
-                            amountPaid = when (status) {
-                                PaymentStatus.PAID -> balance.totalDue
-                                PaymentStatus.PARTIAL -> partialValue
-                                PaymentStatus.UNPAID -> 0.0
-                            },
-                            paymentDate = paymentDate.trim(),
-                            notes = notes.trim()
-                        )
-                    )
-                }
-            ) {
-                Text("Guardar")
-            }
-        },
-        dismissButton = {
-            Row {
-                if (existingPayment != null) {
-                    TextButton(onClick = onClear) {
-                        Text("Borrar estado")
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text("Cancelar")
-                }
-            }
-        },
-        shape = RoundedCornerShape(28.dp)
-    )
-}
-
-@Composable
-private fun ConsumptionChart(points: List<ConsumptionPoint>) {
-    if (points.isEmpty()) {
-        Text(
-            text = "Aun no hay consumos suficientes para graficar.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        return
-    }
-
-    val barColor = MaterialTheme.colorScheme.primary
-    val axisColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
-    val maxKwh = (points.maxOfOrNull { it.kwh } ?: 0.0).coerceAtLeast(1.0)
-
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(180.dp)
-            .padding(top = 6.dp)
-    ) {
-        val horizontalPadding = 8.dp.toPx()
-        val gap = 7.dp.toPx()
-        val chartTop = 8.dp.toPx()
-        val chartBottom = size.height - 16.dp.toPx()
-        val chartHeight = chartBottom - chartTop
-        val availableWidth = size.width - (horizontalPadding * 2)
-        val totalGaps = gap * (points.size - 1).coerceAtLeast(0)
-        val barWidth = ((availableWidth - totalGaps) / points.size.coerceAtLeast(1)).coerceAtLeast(6.dp.toPx())
-
-        drawLine(
-            color = axisColor,
-            start = Offset(horizontalPadding, chartBottom),
-            end = Offset(size.width - horizontalPadding, chartBottom),
-            strokeWidth = 1.dp.toPx()
-        )
-        drawLine(
-            color = axisColor,
-            start = Offset(horizontalPadding, chartTop),
-            end = Offset(horizontalPadding, chartBottom),
-            strokeWidth = 1.dp.toPx()
-        )
-
-        points.forEachIndexed { index, point ->
-            val ratio = (point.kwh / maxKwh).coerceIn(0.0, 1.0).toFloat()
-            val barHeight = chartHeight * ratio
-            val left = horizontalPadding + index * (barWidth + gap)
-            drawRect(
-                color = barColor,
-                topLeft = Offset(left, chartBottom - barHeight),
-                size = Size(barWidth, barHeight)
-            )
-        }
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(points.first().period, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(points.last().period, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    MetricRow("Mayor consumo", maxKwh.kwh())
-    MetricRow("Ultimo consumo", points.last().kwh.kwh())
-}
-
-@Composable
-private fun FormCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                content()
-            }
-        )
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold
-    )
-}
-
-@Composable
-private fun FormSectionLabel(text: String) {
-    Text(
-        text = text.uppercase(Locale.US),
-        color = MaterialTheme.colorScheme.primary,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold
-    )
-}
-
-@Composable
-private fun PeriodDropdown(
-    label: String,
-    selected: String,
-    options: List<String>,
-    onSelected: (String) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp)
-            ) {
-                Text(selected)
-            }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                shape = RoundedCornerShape(22.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
-                shadowElevation = 10.dp
-            ) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option) },
-                        onClick = {
-                            onSelected(option)
-                            expanded = false
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UserDropdown(
-    label: String,
-    selected: String,
-    options: List<UserOption>,
-    onSelected: (String) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val selectedLabel = options.firstOrNull { it.id == selected }?.label.orEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp)
-            ) {
-                Text(selectedLabel.ifBlank { "Seleccionar usuario" })
-            }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                shape = RoundedCornerShape(22.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
-                shadowElevation = 10.dp
-            ) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option.label) },
-                        onClick = {
-                            onSelected(option.id)
-                            expanded = false
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TextInput(
-    label: String,
-    value: String,
-    singleLine: Boolean = true,
-    onValueChange: (String) -> Unit
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = singleLine,
-        minLines = if (singleLine) 1 else 2,
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@Composable
-private fun DecimalInput(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@Composable
-private fun ToggleRow(label: String, value: Boolean, onValueChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label)
-        Switch(checked = value, onCheckedChange = onValueChange)
-    }
-}
-
-@Composable
-private fun SaveButton(enabled: Boolean, text: String, onClick: () -> Unit) {
-    Button(
-        enabled = enabled,
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp)
-    ) {
-        Icon(Icons.Default.Save, contentDescription = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text)
-    }
-}
-
-@Composable
-private fun MetricRow(label: String, value: String, important: Boolean = false) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label)
-        Text(
-            text = value,
-            fontWeight = if (important) FontWeight.Bold else FontWeight.Medium
-        )
-    }
-}
-
-private fun nextUserId(nextNumber: Int): String {
+internal fun nextUserId(nextNumber: Int): String {
     return "U" + nextNumber.toString().padStart(2, '0')
 }
 
-private fun currentPeriod(): String = YearMonth.now().toString()
+internal fun currentPeriod(): String = YearMonth.now().toString()
 
 private fun appVersionName(context: Context): String {
     return runCatching {
@@ -4460,7 +2339,7 @@ private fun cleanupInstalledUpdateIfNeeded(context: Context) {
     }
 }
 
-private suspend fun writeExport(context: Context, uri: Uri, bytes: ByteArray?) {
+internal suspend fun writeExport(context: Context, uri: Uri, bytes: ByteArray?) {
     val message = if (bytes == null) {
         "La exportación se interrumpió. Vuelve a elegir Guardar."
     } else {
@@ -4484,31 +2363,31 @@ private fun String.toLocalDateOrNull(): LocalDate? {
     return runCatching { LocalDate.parse(this.trim()) }.getOrNull()
 }
 
-private fun String.toDateMillisOrNull(): Long? {
+internal fun String.toDateMillisOrNull(): Long? {
     return toLocalDateOrNull()?.toDateMillis()
 }
 
-private fun LocalDate.toDateMillis(): Long {
+internal fun LocalDate.toDateMillis(): Long {
     return atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 }
 
-private fun Long.toIsoDate(): String {
+internal fun Long.toIsoDate(): String {
     return Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate().toString()
 }
 
-private fun String.toDoubleValue(): Double {
+internal fun String.toDoubleValue(): Double {
     return replace(",", ".").toDoubleOrNull() ?: 0.0
 }
 
-private fun String.toNullableDoubleValue(): Double? {
+internal fun String.toNullableDoubleValue(): Double? {
     return replace(",", ".").toDoubleOrNull()
 }
 
-private fun String.toIntValue(): Int {
+internal fun String.toIntValue(): Int {
     return replace(",", ".").toDoubleOrNull()?.toInt()?.coerceAtLeast(1) ?: 1
 }
 
-private fun safeServiceShare(service: ServiceExpense): Double {
+internal fun safeServiceShare(service: ServiceExpense): Double {
     return if (service.splitCost) {
         service.amount / service.serviceParticipantCount()
     } else {
@@ -4516,7 +2395,7 @@ private fun safeServiceShare(service: ServiceExpense): Double {
     }
 }
 
-private fun serviceShareForUser(service: ServiceExpense, userId: String): Double {
+internal fun serviceShareForUser(service: ServiceExpense, userId: String): Double {
     val participantIds = service.participantUserIds.filter { it.isNotBlank() }
     if (participantIds.isEmpty()) return safeServiceShare(service)
     if (userId !in participantIds) return 0.0
@@ -4527,18 +2406,18 @@ private fun serviceShareForUser(service: ServiceExpense, userId: String): Double
     }
 }
 
-private fun ServiceExpense.serviceParticipantCount(): Int {
+internal fun ServiceExpense.serviceParticipantCount(): Int {
     return participantUserIds.size.takeIf { it > 0 } ?: participantCount.coerceAtLeast(1)
 }
 
-private fun String.toParticipantIds(): List<String> {
+internal fun String.toParticipantIds(): List<String> {
     return split("|")
         .map { it.trim() }
         .filter { it.isNotBlank() }
         .distinct()
 }
 
-private fun selectedServiceName(selectedService: String, customServiceName: String): String {
+internal fun selectedServiceName(selectedService: String, customServiceName: String): String {
     return if (selectedService == OTHER_SERVICE_OPTION) {
         customServiceName.trim()
     } else {
@@ -4546,15 +2425,15 @@ private fun selectedServiceName(selectedService: String, customServiceName: Stri
     }
 }
 
-private fun matchingServiceOption(serviceName: String): String {
+internal fun matchingServiceOption(serviceName: String): String {
     return serviceOptions.firstOrNull { it.equals(serviceName, ignoreCase = true) } ?: OTHER_SERVICE_OPTION
 }
 
-private fun serviceDisplayAmount(service: ServiceExpense, selectedUserId: String): Double {
+internal fun serviceDisplayAmount(service: ServiceExpense, selectedUserId: String): Double {
     return if (selectedUserId == ALL_USERS_OPTION) service.amount else serviceShareForUser(service, selectedUserId)
 }
 
-private fun ServiceExpense.summaryServiceName(): String {
+internal fun ServiceExpense.summaryServiceName(): String {
     val normalized = name.lowercase(Locale.US)
     return when {
         "agua" in normalized || "sedapal" in normalized -> "Agua y alcantarillado"
@@ -4568,7 +2447,7 @@ private fun ServiceExpense.summaryServiceName(): String {
     }
 }
 
-private fun buildConsumptionPoints(
+internal fun buildConsumptionPoints(
     periods: List<String>,
     selectedUserId: String,
     users: List<ElectricUser>,
@@ -4600,7 +2479,7 @@ private fun buildConsumptionPoints(
         .takeLast(12)
 }
 
-private fun buildValidationWarnings(
+internal fun buildValidationWarnings(
     period: String,
     users: List<ElectricUser>,
     receipt: MonthlyReceipt?,
@@ -4649,512 +2528,6 @@ private fun buildValidationWarnings(
     return warnings.distinct()
 }
 
-private fun shareUserSummaryImage(
-    context: Context,
-    period: String,
-    result: PaymentResult,
-    balance: PaymentBalance?,
-    activeServices: List<ServiceExpense>
-) {
-    val userServices = activeServices
-        .map { service -> service to serviceShareForUser(service, result.userId) }
-        .filter { (_, amount) -> amount > 0.0 }
-    val previousDebts = balance?.previousDebtItems.orEmpty()
-    val totalToPay = balance?.outstandingAmount()
-        ?: (result.finalTotal + userServices.sumOf { (_, amount) -> amount })
-    val rowCount = 5 + userServices.size + previousDebts.size +
-        if ((balance?.amountPaid ?: 0.0) > 0.0) 1 else 0
-    val width = 1080
-    val height = maxOf(1240, 720 + rowCount * 82)
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val green = android.graphics.Color.rgb(27, 137, 83)
-    val darkGreen = android.graphics.Color.rgb(16, 96, 59)
-    val textColor = android.graphics.Color.rgb(30, 39, 34)
-    val muted = android.graphics.Color.rgb(103, 116, 109)
-    val line = android.graphics.Color.rgb(222, 229, 225)
-    val surface = android.graphics.Color.WHITE
-    val background = android.graphics.Color.rgb(244, 247, 245)
-
-    fun configureText(
-        size: Float,
-        color: Int = textColor,
-        bold: Boolean = false,
-        align: Paint.Align = Paint.Align.LEFT
-    ) {
-        paint.style = Paint.Style.FILL
-        paint.color = color
-        paint.textSize = size
-        paint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        paint.textAlign = align
-    }
-
-    fun fittedText(value: String, maxWidth: Float): String {
-        if (paint.measureText(value) <= maxWidth) return value
-        var shortened = value
-        while (shortened.length > 3 && paint.measureText("$shortened...") > maxWidth) {
-            shortened = shortened.dropLast(1)
-        }
-        return "$shortened..."
-    }
-
-    fun drawRow(label: String, value: String, y: Float, important: Boolean = false): Float {
-        configureText(if (important) 31f else 27f, if (important) darkGreen else textColor, important)
-        canvas.drawText(fittedText(label, 620f), 84f, y, paint)
-        configureText(if (important) 33f else 28f, if (important) darkGreen else textColor, true, Paint.Align.RIGHT)
-        canvas.drawText(fittedText(value, 300f), width - 84f, y, paint)
-        if (!important) {
-            paint.color = line
-            paint.strokeWidth = 2f
-            canvas.drawLine(84f, y + 25f, width - 84f, y + 25f, paint)
-        }
-        return y + if (important) 88f else 72f
-    }
-
-    canvas.drawColor(background)
-    paint.color = green
-    paint.style = Paint.Style.FILL
-    canvas.drawRect(0f, 0f, width.toFloat(), 230f, paint)
-
-    configureText(48f, android.graphics.Color.WHITE, true)
-    canvas.drawText("Control Eléctrico", 64f, 82f, paint)
-    configureText(27f, android.graphics.Color.WHITE)
-    canvas.drawText("Resumen individual de pago", 64f, 130f, paint)
-    configureText(26f, android.graphics.Color.WHITE, true, Paint.Align.RIGHT)
-    canvas.drawText(period, width - 64f, 82f, paint)
-
-    paint.color = surface
-    canvas.drawRoundRect(
-        RectF(48f, 178f, width - 48f, height - 74f),
-        34f,
-        34f,
-        paint
-    )
-
-    configureText(42f, textColor, true)
-    canvas.drawText(
-        fittedText(result.userName.ifBlank { result.userId }, 870f),
-        84f,
-        270f,
-        paint
-    )
-    configureText(24f, muted)
-    val userLine = listOf(result.userId, result.internalMeter)
-        .filter { it.isNotBlank() }
-        .joinToString(" · ")
-    canvas.drawText(fittedText(userLine, 850f), 84f, 314f, paint)
-
-    var y = 385f
-    configureText(25f, green, true)
-    canvas.drawText("DETALLE DEL PERIODO", 84f, y, paint)
-    y += 60f
-    y = drawRow("Consumo en kWh", result.consumptionKwh.kwh(), y)
-    y = drawRow("Consumo eléctrico", result.finalTotal.money(), y)
-
-    if (userServices.isNotEmpty()) {
-        y += 18f
-        configureText(25f, green, true)
-        canvas.drawText("SERVICIOS", 84f, y, paint)
-        y += 58f
-        userServices.forEach { (service, amount) ->
-            y = drawRow(service.summaryServiceName(), amount.money(), y)
-        }
-    }
-
-    if (previousDebts.isNotEmpty()) {
-        y += 18f
-        configureText(25f, green, true)
-        canvas.drawText("DEUDAS ANTERIORES", 84f, y, paint)
-        y += 58f
-        previousDebts.forEach { debt ->
-            y = drawRow("Periodo ${debt.period}", debt.remainingAmount.money(), y)
-        }
-    }
-
-    balance?.let {
-        y += 10f
-        y = drawRow("Estado de pago", it.status.displayName(), y)
-        if (it.amountPaid > 0.0) {
-            y = drawRow("Monto pagado", it.amountPaid.money(), y)
-        }
-    }
-
-    y += 20f
-    paint.color = android.graphics.Color.rgb(225, 244, 233)
-    canvas.drawRoundRect(
-        RectF(76f, y - 42f, width - 76f, y + 72f),
-        24f,
-        24f,
-        paint
-    )
-    configureText(27f, darkGreen, true)
-    canvas.drawText("TOTAL A PAGAR", 104f, y + 25f, paint)
-    configureText(42f, darkGreen, true, Paint.Align.RIGHT)
-    canvas.drawText(totalToPay.money(), width - 104f, y + 29f, paint)
-
-    configureText(21f, muted, false, Paint.Align.CENTER)
-    canvas.drawText(
-        "Generado por Control Eléctrico · ${LocalDate.now()}",
-        width / 2f,
-        height - 28f,
-        paint
-    )
-
-    val directory = File(context.cacheDir, "shared_summaries").apply { mkdirs() }
-    directory.listFiles()?.filter { it.isFile }?.forEach { it.delete() }
-    val file = File(
-        directory,
-        "resumen_${period}_${result.userId.fileNameSafe()}.png"
-    )
-    file.outputStream().use { output ->
-        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-            "No se pudo crear la imagen."
-        }
-    }
-    bitmap.recycle()
-
-    val uri = FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.fileprovider",
-        file
-    )
-    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(
-            Intent.EXTRA_TEXT,
-            "Resumen ${result.userName.ifBlank { result.userId }} · $period · Total ${totalToPay.money()}"
-        )
-        clipData = ClipData.newUri(context.contentResolver, "Resumen Control Eléctrico", uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(shareIntent, "Compartir resumen"))
-}
-
-private fun buildSummaryPdfBytes(
-    period: String,
-    userLabel: String,
-    summary: PeriodSummary,
-    results: List<PaymentResult>,
-    activeServices: List<ServiceExpense>,
-    chartPoints: List<ConsumptionPoint>,
-    selectedUserId: String,
-    paymentBalances: Map<Pair<String, String>, PaymentBalance>
-): ByteArray {
-    val document = PdfDocument()
-    val pageWidth = 595f
-    val pageHeight = 842f
-    val margin = 40f
-    val green = android.graphics.Color.rgb(24, 160, 94)
-    val ink = android.graphics.Color.rgb(30, 41, 48)
-    val muted = android.graphics.Color.rgb(98, 111, 120)
-    val soft = android.graphics.Color.rgb(241, 247, 244)
-    val pale = android.graphics.Color.rgb(248, 250, 251)
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.WHITE
-        textSize = 20f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    }
-    val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ink
-        textSize = 11f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    }
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ink
-        textSize = 10f
-    }
-    val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = muted
-        textSize = 9f
-    }
-    val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ink
-        textSize = 10f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    }
-    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
-    var pageNumber = 1
-    var page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
-    var pdfCanvas = page.canvas
-    var y = 0f
-
-    fun fitText(text: String, maxWidth: Float, paint: Paint): String {
-        if (paint.measureText(text) <= maxWidth) return text
-        var shortened = text
-        while (shortened.length > 3 && paint.measureText("$shortened...") > maxWidth) {
-            shortened = shortened.dropLast(1)
-        }
-        return "$shortened..."
-    }
-
-    fun drawHeader() {
-        fillPaint.color = green
-        pdfCanvas.drawRect(0f, 0f, pageWidth, 96f, fillPaint)
-        pdfCanvas.drawText("Control Eléctrico", margin, 42f, titlePaint)
-        val subtitlePaint = Paint(mutedPaint).apply { color = android.graphics.Color.WHITE }
-        pdfCanvas.drawText("Resumen de consumo, servicios y pagos", margin, 65f, subtitlePaint)
-        val periodPaint = Paint(sectionPaint).apply { color = android.graphics.Color.WHITE }
-        val periodText = period.ifBlank { "Sin periodo" }
-        pdfCanvas.drawText(
-            periodText,
-            pageWidth - margin - periodPaint.measureText(periodText),
-            46f,
-            periodPaint
-        )
-        y = 118f
-    }
-
-    fun drawFooter() {
-        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(225, 230, 233)
-            strokeWidth = 1f
-        }
-        pdfCanvas.drawLine(margin, pageHeight - 30f, pageWidth - margin, pageHeight - 30f, linePaint)
-        val generated = "Generado ${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))}"
-        pdfCanvas.drawText(generated, margin, pageHeight - 14f, mutedPaint)
-        val pageText = "Página $pageNumber"
-        pdfCanvas.drawText(
-            pageText,
-            pageWidth - margin - mutedPaint.measureText(pageText),
-            pageHeight - 14f,
-            mutedPaint
-        )
-    }
-
-    fun newPage() {
-        drawFooter()
-        document.finishPage(page)
-        pageNumber += 1
-        page = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
-        pdfCanvas = page.canvas
-        drawHeader()
-    }
-
-    fun ensureSpace(height: Float) {
-        if (y + height > pageHeight - 46f) newPage()
-    }
-
-    fun drawSection(title: String) {
-        ensureSpace(30f)
-        y += 6f
-        fillPaint.color = soft
-        pdfCanvas.drawRoundRect(margin, y, pageWidth - margin, y + 25f, 6f, 6f, fillPaint)
-        pdfCanvas.drawText(title, margin + 10f, y + 17f, sectionPaint)
-        y += 36f
-    }
-
-    fun drawRow(
-        label: String,
-        value: String,
-        important: Boolean = false,
-        indent: Float = 0f
-    ) {
-        ensureSpace(if (important) 24f else 19f)
-        val labelPaint = if (important) sectionPaint else bodyPaint
-        val rightPaint = if (important) sectionPaint else valuePaint
-        pdfCanvas.drawText(
-            fitText(label, 330f - indent, labelPaint),
-            margin + indent,
-            y,
-            labelPaint
-        )
-        pdfCanvas.drawText(
-            fitText(value, 145f, rightPaint),
-            pageWidth - margin - rightPaint.measureText(fitText(value, 145f, rightPaint)),
-            y,
-            rightPaint
-        )
-        y += if (important) 22f else 18f
-    }
-
-    fun drawDebtItems(balance: PaymentBalance) {
-        if (balance.previousDebtItems.isEmpty()) return
-        drawSection("Deudas de periodos anteriores")
-        balance.previousDebtItems.forEach { item ->
-            val paid = (item.originalAmount - item.remainingAmount).coerceAtLeast(0.0)
-            val detail = if (paid > 0.005) {
-                "Periodo ${item.period} - abonado ${paid.money()}"
-            } else {
-                "Periodo ${item.period} - sin abonos"
-            }
-            drawRow(detail, item.remainingAmount.money(), indent = 6f)
-        }
-        drawRow("Total de deuda anterior", balance.previousBalance.money(), important = true)
-    }
-
-    fun drawPaymentState(balance: PaymentBalance, fallbackTotal: Double) {
-        drawSection("Estado del pago")
-        drawRow("Estado registrado", balance.status.displayName())
-        if (balance.amountPaid > 0.0) drawRow("Pago aplicado", balance.amountPaid.money())
-        drawRow(
-            "Total por pagar",
-            balance.outstandingAmount().money(),
-            important = true
-        )
-        if (balance.totalDue <= 0.0) drawRow("Total del periodo", fallbackTotal.money())
-    }
-
-    drawHeader()
-    ensureSpace(70f)
-    fillPaint.color = pale
-    pdfCanvas.drawRoundRect(margin, y, pageWidth - margin, y + 62f, 8f, 8f, fillPaint)
-    pdfCanvas.drawText("VISTA DEL RESUMEN", margin + 14f, y + 19f, mutedPaint)
-    val subject = if (selectedUserId == ALL_USERS_OPTION) "Todos los usuarios" else userLabel
-    val subjectPaint = Paint(sectionPaint).apply { textSize = 13f }
-    pdfCanvas.drawText(fitText(subject, 320f, subjectPaint), margin + 14f, y + 43f, subjectPaint)
-    val headlineTotal = if (selectedUserId == ALL_USERS_OPTION) {
-        results.sumOf { result ->
-            paymentBalances[period to result.userId]?.outstandingAmount()
-                ?: result.finalTotalWithServices
-        }
-    } else {
-        results.firstOrNull()?.let { result ->
-            paymentBalances[period to result.userId]?.outstandingAmount()
-                ?: result.finalTotalWithServices
-        } ?: 0.0
-    }
-    val totalPaint = Paint(titlePaint).apply {
-        color = green
-        textSize = 18f
-    }
-    val totalText = headlineTotal.money()
-    pdfCanvas.drawText(
-        totalText,
-        pageWidth - margin - 14f - totalPaint.measureText(totalText),
-        y + 43f,
-        totalPaint
-    )
-    y += 78f
-
-    if (selectedUserId != ALL_USERS_OPTION) {
-        val result = results.firstOrNull()
-        if (result != null) {
-            val userServiceShares = activeServices
-                .map { service -> service to serviceShareForUser(service, result.userId) }
-                .filter { (_, amount) -> amount > 0.0 }
-            drawSection("Detalle del usuario")
-            drawRow("Consumo en kWh", result.consumptionKwh.kwh())
-            drawRow("Total a pagar por consumo eléctrico", result.finalTotal.money())
-            if (userServiceShares.isNotEmpty()) {
-                userServiceShares.forEach { (service, amount) ->
-                    drawRow(service.summaryServiceName(), amount.money(), indent = 6f)
-                }
-            }
-            val balance = paymentBalances[period to result.userId]
-            if (balance != null) {
-                drawRow("Total del periodo", balance.currentPeriodAmount.money(), important = true)
-                drawDebtItems(balance)
-                drawPaymentState(balance, result.finalTotalWithServices)
-            } else {
-                drawRow("Total a pagar", result.finalTotalWithServices.money(), important = true)
-            }
-        } else {
-            drawSection("Detalle del usuario")
-            drawRow("Estado", "Sin datos para el usuario seleccionado")
-        }
-    } else {
-        drawSection("Datos del periodo")
-        drawRow("Estado residual", summary.residualStatus)
-        drawRow("Usuarios del periodo", summary.participants.toString())
-        if (summary.thresholdKwhPerUser > 0.0) {
-            drawRow("Umbral individual", summary.thresholdKwhPerUser.kwh())
-        }
-        drawRow("Cargos fijos por usuario", summary.fixedChargesPerUser.money())
-        drawRow(
-            "Electrificación Rural (Ley N° 28749) por usuario",
-            summary.ruralElectrificationPerUser.money()
-        )
-        if (activeServices.isNotEmpty()) {
-            drawSection("Servicios adicionales")
-            activeServices.forEach { service ->
-                val mode = if (service.splitCost) "dividido" else "sin dividir"
-                drawRow("${service.name} ($mode)", service.amount.money(), indent = 6f)
-            }
-        }
-
-        drawSection("Detalle por usuario")
-        results.forEach { result ->
-            val balance = paymentBalances[period to result.userId]
-            ensureSpace(76f + (balance?.previousDebtItems?.size ?: 0) * 18f)
-            drawRow(
-                "${result.userId} - ${result.userName.ifBlank { "Sin nombre" }}",
-                balance?.outstandingAmount()?.money() ?: result.finalTotalWithServices.money(),
-                important = true
-            )
-            drawRow("Consumo", result.consumptionKwh.kwh(), indent = 8f)
-            drawRow("Electricidad", result.finalTotal.money(), indent = 8f)
-            if (result.serviceShare > 0.0) drawRow("Servicios", result.serviceShare.money(), indent = 8f)
-            if (balance != null) {
-                balance.previousDebtItems.forEach { item ->
-                    drawRow("Deuda ${item.period}", item.remainingAmount.money(), indent = 8f)
-                }
-                drawRow("Estado", balance.status.displayName(), indent = 8f)
-            }
-            y += 4f
-        }
-    }
-
-    drawSection("Gráfico de consumo")
-    if (chartPoints.isEmpty()) {
-        drawRow("Estado", "Sin datos suficientes para graficar")
-    } else {
-        val points = chartPoints.takeLast(12)
-        ensureSpace(158f)
-        val chartLeft = margin + 8f
-        val chartTop = y + 4f
-        val chartWidth = pageWidth - margin * 2 - 16f
-        val chartHeight = 105f
-        val chartBottom = chartTop + chartHeight
-        val maxKwh = (points.maxOfOrNull { it.kwh } ?: 0.0).coerceAtLeast(1.0)
-        val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(120, 130, 138)
-            strokeWidth = 1.2f
-        }
-        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(30, 125, 82)
-        }
-        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(70, 80, 86)
-            textSize = 8f
-        }
-        val gap = 7f
-        val barWidth = (
-            (chartWidth - gap * (points.size - 1).coerceAtLeast(0)) /
-                points.size.coerceAtLeast(1)
-            ).coerceIn(8f, 34f)
-        val groupWidth = barWidth * points.size + gap * (points.size - 1).coerceAtLeast(0)
-        val chartStart = chartLeft + (chartWidth - groupWidth) / 2f
-
-        pdfCanvas.drawLine(chartLeft, chartBottom, chartLeft + chartWidth, chartBottom, axisPaint)
-        pdfCanvas.drawLine(chartLeft, chartTop, chartLeft, chartBottom, axisPaint)
-        points.forEachIndexed { index, point ->
-            val ratio = (point.kwh / maxKwh).coerceIn(0.0, 1.0).toFloat()
-            val left = chartStart + index * (barWidth + gap)
-            val barHeight = chartHeight * ratio
-            pdfCanvas.drawRect(left, chartBottom - barHeight, left + barWidth, chartBottom, barPaint)
-            val label = point.period.takeLast(5)
-            pdfCanvas.drawText(
-                label,
-                left + (barWidth - labelPaint.measureText(label)) / 2f,
-                chartBottom + 14f,
-                labelPaint
-            )
-        }
-        pdfCanvas.drawText("Máximo: ${maxKwh.kwh()}", chartLeft, chartBottom + 31f, mutedPaint)
-        y = chartBottom + 40f
-    }
-
-    drawFooter()
-    document.finishPage(page)
-    val output = ByteArrayOutputStream()
-    document.writeTo(output)
-    document.close()
-    return output.toByteArray()
-}
 
 private fun buildBackupCsv(repository: ElectricRepository): String {
     return buildString {
@@ -5837,20 +3210,20 @@ private fun csvCell(value: String): String {
     return "\"${value.replace("\"", "\"\"")}\""
 }
 
-private fun String.fileNameSafe(): String {
+internal fun String.fileNameSafe(): String {
     return lowercase(Locale.US)
         .replace(Regex("[^a-z0-9_-]+"), "_")
         .trim('_')
         .ifBlank { "resumen" }
 }
 
-private fun Double.money(): String = "S/ ${String.format(Locale.US, "%.2f", this)}"
+internal fun Double.money(): String = "S/ ${String.format(Locale.US, "%.2f", this)}"
 
-private fun PaymentBalance.outstandingAmount(): Double {
+internal fun PaymentBalance.outstandingAmount(): Double {
     return remainingBalance
 }
 
-private fun PaymentStatus?.displayName(): String {
+internal fun PaymentStatus?.displayName(): String {
     return when (this) {
         PaymentStatus.PAID -> "Pagado total"
         PaymentStatus.PARTIAL -> "Pago parcial"
@@ -5859,70 +3232,24 @@ private fun PaymentStatus?.displayName(): String {
     }
 }
 
-private fun Double.moneySigned(): String {
+internal fun Double.moneySigned(): String {
     val prefix = if (this >= 0.0) "+" else "-"
     return "$prefix S/ ${String.format(Locale.US, "%.2f", kotlin.math.abs(this))}"
 }
 
-private fun Double.kwh(): String = "${String.format(Locale.US, "%.2f", this)} kWh"
+internal fun Double.kwh(): String = "${String.format(Locale.US, "%.2f", this)} kWh"
 
-private fun Double.kwhSigned(): String {
+internal fun Double.kwhSigned(): String {
     val prefix = if (this >= 0.0) "+" else "-"
     return "$prefix ${String.format(Locale.US, "%.2f", kotlin.math.abs(this))} kWh"
 }
 
-private fun Double.decimal(): String = String.format(Locale.US, "%.4f", this)
+internal fun Double.decimal(): String = String.format(Locale.US, "%.4f", this)
 
-private fun Double.input(): String {
+internal fun Double.input(): String {
     return if (this % 1.0 == 0.0) {
         String.format(Locale.US, "%.0f", this)
     } else {
         String.format(Locale.US, "%.4f", this).trimEnd('0').trimEnd('.')
     }
-}
-
-private fun ReceiptPdfData.importMessage(): String {
-    val fields = listOf(
-        period,
-        externalReadingDate,
-        supplyNumber,
-        externalKwh,
-        monthlyBill,
-        priceKwhUpTo30,
-        priceKwhOver30,
-        fixedCharge,
-        maintenance,
-        maintenanceOnly,
-        replacementOnly,
-        publicLighting,
-        ruralElectrification
-    )
-    val detected = fields.count { it != null }
-    return "PDF leido: $detected de ${fields.size} campos detectados. Revisa los datos antes de guardar."
-}
-
-private fun ReceiptPdfData.reviewFields(): List<Pair<String, String?>> {
-    return listOf(
-        "Periodo" to period,
-        "Fecha lectura exterior" to externalReadingDate,
-        "Nro suministro" to supplyNumber,
-        "kWh exterior" to externalKwh?.kwh(),
-        "Recibo del mes" to monthlyBill?.money(),
-        if (priceKwhRateCount <= 1) {
-            "Precio por kWh" to priceKwhUpTo30?.decimal()
-        } else {
-            "Precio kWh hasta 30" to priceKwhUpTo30?.decimal()
-        },
-        if (priceKwhRateCount <= 1) {
-            "Modo tarifa" to "Precio único por kWh".takeIf { priceKwhUpTo30 != null }
-        } else {
-            "Precio kWh mayor a 30" to priceKwhOver30?.decimal()
-        },
-        "Cargo fijo" to fixedCharge?.money(),
-        "Mantenimiento y reposicion" to maintenance?.money(),
-        "Mantenimiento" to maintenanceOnly?.money(),
-        "Reposicion de conexion" to replacementOnly?.money(),
-        "Alumbrado publico" to publicLighting?.money(),
-        "Electrificación Rural (Ley N° 28749)" to ruralElectrification?.money()
-    )
 }

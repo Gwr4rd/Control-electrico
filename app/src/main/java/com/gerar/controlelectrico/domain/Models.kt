@@ -141,7 +141,7 @@ fun ElectricUser.stateForPeriod(period: String): UserPeriodState {
         .filter { it.period.isNotBlank() && it.period <= period }
         .maxByOrNull { it.period }
 
-    return matchingState ?: UserPeriodState(
+    return matchingState ?: periodStates.firstOrNull { it.period.isBlank() } ?: UserPeriodState(
         period = period,
         isActive = isActive,
         isResidual = isResidual

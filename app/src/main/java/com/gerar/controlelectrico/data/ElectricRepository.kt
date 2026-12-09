@@ -18,10 +18,20 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.YearMonth
 import java.util.UUID
+import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
+import com.gerar.controlelectrico.domain.ElectricCalculator
+import com.gerar.controlelectrico.domain.PaymentLedger
 
-class ElectricRepository(context: Context) {
+class ElectricRepository internal constructor(context: Context, private val db: ControlElectricoDatabase = ControlElectricoDatabase.get(context)) {
+    private val writer = kotlinx.coroutines.sync.Mutex()
+    val closedPeriods = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    val revision = mutableStateOf(0)
+    val writing = mutableStateOf(false)
     private val prefs = context.getSharedPreferences("electric_control_data", Context.MODE_PRIVATE)
-    private val dao = ControlElectricoDatabase.get(context).electricDao()
+    private val dao = db.electricDao()
 
     val users = mutableStateListOf<ElectricUser>()
     val receipts = mutableStateListOf<MonthlyReceipt>()
@@ -33,17 +43,27 @@ class ElectricRepository(context: Context) {
     var onDataChanged: (() -> Unit)? = null
 
     init {
-        load()
-        if (users.isEmpty() && receipts.isEmpty() && readings.isEmpty()) {
-            seedInitialData()
-            save()
+        db.runInTransaction {
+            load()
+            if (users.isEmpty() && receipts.isEmpty() && readings.isEmpty() && payments.isEmpty() && serviceExpenses.isEmpty() && dao.options() == null) {
+                seedInitialData()
+                persist()
+            }
+            settings.value = dao.options()?.let { decodeSettings(JSONObject(it)) } ?: settings.value
+            dao.putOptions(AccountOptions(json = settings.value.toJson().toString()))
+            dao.periodEvents().forEach { closedPeriods[it.period] = it.afterValue == "Cerrado" }
+            seedDefaultServicesIfNeeded()
         }
-        seedDefaultServicesIfNeeded()
     }
 
     fun saveUser(user: ElectricUser, statePeriod: String = currentPeriod()) {
+        check(db.inTransaction())
         val normalizedPeriod = statePeriod.ifBlank { currentPeriod() }
-        val normalizedUser = user.withStateForPeriod(
+        val existingUser = users.firstOrNull { it.userId == user.userId }
+        val previousStates = existingUser?.periodStates.orEmpty().ifEmpty {
+            listOf(UserPeriodState("", existingUser?.isActive ?: false, existingUser?.isResidual ?: false))
+        }
+        val normalizedUser = user.copy(periodStates = previousStates).withStateForPeriod(
             period = normalizedPeriod,
             active = user.isActive,
             residual = user.isResidual && user.isActive
@@ -63,32 +83,33 @@ class ElectricRepository(context: Context) {
         }
         val index = users.indexOfFirst { it.userId == normalizedUser.userId }
         if (index >= 0) users[index] = normalizedUser else users.add(normalizedUser)
-        save()
     }
 
     fun deleteUser(user: ElectricUser) {
+        check(db.inTransaction())
         val period = currentPeriod()
         saveUser(
             user = user.copy(isActive = false, isResidual = false),
             statePeriod = period
         )
-        save()
     }
 
     fun saveReceipt(receipt: MonthlyReceipt, originalPeriod: String? = null) {
+        check(db.inTransaction())
         val periodToReplace = originalPeriod?.takeIf { it.isNotBlank() } ?: receipt.period
         val index = receipts.indexOfFirst { it.period == periodToReplace }
+        require(periodToReplace == receipt.period || receipts.none { it.period == receipt.period }) { "Ya existe un recibo para ese periodo." }
         if (index >= 0) receipts[index] = receipt else receipts.add(receipt)
         receipts.sortByDescending { it.period }
-        save()
     }
 
     fun deleteReceipt(receipt: MonthlyReceipt) {
+        check(db.inTransaction())
         receipts.removeAll { it.period == receipt.period }
-        save()
     }
 
     fun saveReading(reading: MeterReading) {
+        check(db.inTransaction())
         val normalized = if (reading.id.isBlank()) {
             reading.copy(id = UUID.randomUUID().toString())
         } else {
@@ -97,15 +118,15 @@ class ElectricRepository(context: Context) {
         val index = readings.indexOfFirst { it.id == normalized.id }
         if (index >= 0) readings[index] = normalized else readings.add(normalized)
         readings.sortWith(compareByDescending<MeterReading> { it.period }.thenBy { it.userId })
-        save()
     }
 
     fun deleteReading(reading: MeterReading) {
+        check(db.inTransaction())
         readings.removeAll { it.id == reading.id }
-        save()
     }
 
     fun saveServiceExpense(expense: ServiceExpense) {
+        check(db.inTransaction())
         val normalized = if (expense.id.isBlank()) {
             expense.copy(id = UUID.randomUUID().toString())
         } else {
@@ -114,15 +135,15 @@ class ElectricRepository(context: Context) {
         val index = serviceExpenses.indexOfFirst { it.id == normalized.id }
         if (index >= 0) serviceExpenses[index] = normalized else serviceExpenses.add(normalized)
         serviceExpenses.sortWith(compareByDescending<ServiceExpense> { it.period }.thenBy { it.name })
-        save()
     }
 
     fun deleteServiceExpense(expense: ServiceExpense) {
+        check(db.inTransaction())
         serviceExpenses.removeAll { it.id == expense.id }
-        save()
     }
 
     fun savePayment(payment: UserPayment) {
+        check(db.inTransaction())
         val normalized = payment.copy(
             id = payment.id.ifBlank { "${payment.period}|${payment.userId}" },
             amountPaid = payment.amountPaid.coerceAtLeast(0.0)
@@ -132,12 +153,11 @@ class ElectricRepository(context: Context) {
         }
         if (index >= 0) payments[index] = normalized else payments.add(normalized)
         payments.sortWith(compareByDescending<UserPayment> { it.period }.thenBy { it.userId })
-        save()
     }
 
     fun deletePayment(period: String, userId: String) {
+        check(db.inTransaction())
         payments.removeAll { it.period == period && it.userId == userId }
-        save()
     }
 
     fun setAmoled(enabled: Boolean) {
@@ -146,20 +166,8 @@ class ElectricRepository(context: Context) {
     }
 
     fun saveSettings(next: AppSettings) {
+        check(db.inTransaction())
         settings.value = next.copy(reminderDay = next.reminderDay.coerceIn(1, 28))
-        prefs.edit()
-            .putFloat(KEY_IGV_RATE, settings.value.igvRate.toFloat())
-            .putBoolean(KEY_ROUND_UP_TO_TENTH, settings.value.roundUpToTenth)
-            .putString(KEY_SUPPLY_ALIAS, settings.value.supplyAlias)
-            .putString(KEY_ACCOUNT_HOLDER, settings.value.accountHolder)
-            .putBoolean(KEY_MONTHLY_REMINDER_ENABLED, settings.value.monthlyReminderEnabled)
-            .putInt(KEY_REMINDER_DAY, settings.value.reminderDay)
-            .putString(KEY_GOOGLE_SHEET_ID, settings.value.googleSheetId)
-            .putString(KEY_GOOGLE_SHEET_NAME, settings.value.googleSheetName)
-            .putString(KEY_GOOGLE_SHEET_UPDATED_AT, settings.value.googleSheetUpdatedAt)
-            .putString(KEY_UPDATE_REPOSITORY_URL, settings.value.updateRepositoryUrl)
-            .apply()
-        onDataChanged?.invoke()
     }
 
     fun exportSyncPayload(): JSONObject = JSONObject()
@@ -171,6 +179,7 @@ class ElectricRepository(context: Context) {
         .put("settings", settings.value.toJson())
 
     fun replaceFromSyncPayload(payload: JSONObject) {
+        check(db.inTransaction())
         val importedUsers = parseObjects(payload.optJSONArray("users")).map { it.toElectricUser() }
         val importedReceipts = parseObjects(payload.optJSONArray("receipts")).map { it.toMonthlyReceipt() }
         val importedReadings = parseObjects(payload.optJSONArray("readings")).map { it.toMeterReading() }
@@ -185,18 +194,7 @@ class ElectricRepository(context: Context) {
         )
         payload.optJSONObject("settings")?.let { next ->
             saveSettings(
-                AppSettings(
-                    igvRate = next.optDouble("igvRate", 0.18),
-                    roundUpToTenth = next.optBoolean("roundUpToTenth", true),
-                    supplyAlias = next.optString("supplyAlias"),
-                    accountHolder = next.optString("accountHolder"),
-                    monthlyReminderEnabled = next.optBoolean("monthlyReminderEnabled", false),
-                    reminderDay = next.optInt("reminderDay", 25).coerceIn(1, 28),
-                    googleSheetId = next.optString("googleSheetId"),
-                    googleSheetName = next.optString("googleSheetName"),
-                    googleSheetUpdatedAt = next.optString("googleSheetUpdatedAt"),
-                    updateRepositoryUrl = next.optString("updateRepositoryUrl", DEFAULT_UPDATE_REPOSITORY_URL)
-                )
+                decodeSettings(next)
             )
         }
     }
@@ -208,6 +206,7 @@ class ElectricRepository(context: Context) {
         importedServices: List<ServiceExpense>,
         importedPayments: List<UserPayment> = emptyList()
     ) {
+        check(db.inTransaction())
         users.clear()
         receipts.clear()
         readings.clear()
@@ -227,7 +226,6 @@ class ElectricRepository(context: Context) {
                 .filter { it.period.isNotBlank() && it.userId.isNotBlank() }
                 .sortedWith(compareByDescending<UserPayment> { it.period }.thenBy { it.userId })
         )
-        save()
     }
 
     fun mergeAllData(
@@ -237,6 +235,7 @@ class ElectricRepository(context: Context) {
         importedServices: List<ServiceExpense>,
         importedPayments: List<UserPayment> = emptyList()
     ) {
+        check(db.inTransaction())
         val mergedUsers = (users + importedUsers)
             .filter { it.userId.isNotBlank() }
             .associateBy { it.userId }
@@ -282,7 +281,6 @@ class ElectricRepository(context: Context) {
         readings.addAll(mergedReadings)
         serviceExpenses.addAll(mergedServices)
         payments.addAll(mergedPayments)
-        save()
     }
 
     private fun load() {
@@ -305,9 +303,9 @@ class ElectricRepository(context: Context) {
             roomServices.isEmpty() &&
             roomPayments.isEmpty()
         ) {
-            loadLegacyJson()
+            if (dao.options() == null) loadLegacyJson()
             if (users.isNotEmpty() || receipts.isNotEmpty() || readings.isNotEmpty() || serviceExpenses.isNotEmpty()) {
-                save()
+                persist()
             }
         } else {
             users.addAll(roomUsers)
@@ -320,7 +318,87 @@ class ElectricRepository(context: Context) {
         enforceSingleResidualUser()
     }
 
-    private fun save() {
+    private data class Entry(val period: String, val kind: String, val key: String)
+    private fun records() = buildMap<Entry, String> {
+        users.forEach { put(Entry("", "Usuario", it.userId), it.toJson().toString()) }
+        receipts.forEach { put(Entry(it.period, "Recibo", it.period), it.toJson().toString()) }
+        readings.forEach { put(Entry(it.period, "Lectura", it.id), it.toJson().toString()) }
+        serviceExpenses.forEach { put(Entry(it.period, "Servicio", it.id), it.toJson().toString()) }
+        payments.forEach { put(Entry(it.period, "Pago", it.userId), it.toJson().toString()) }
+        put(Entry("", "Configuración", "Android"), settings.value.toJson().toString())
+    }
+
+    private fun summaries() = receipts.filter { r -> readings.any { it.period == r.period } }.associate { r ->
+        r.period to ElectricCalculator.calculatePeriod(r.period, users, r, readings, serviceExpenses, settings.value)
+    }
+
+    private fun protectedAccounts(): Map<String, Any> {
+        val closed = closedPeriods.filterValues { it }.keys
+        if (closed.isEmpty()) return emptyMap()
+        val summaries = summaries()
+        val ledger = PaymentLedger.calculate(summaries, payments)
+        return closed.associateWith { month ->
+            summaries[month] to ledger.filterKeys { it.first == month }
+        }
+    }
+
+    suspend fun write(origin: String = "Android local", operation: ElectricRepository.() -> Unit) {
+        writer.withLock {
+            writing.value = true
+            try {
+                withContext(Dispatchers.IO) {
+                    Snapshot.withMutableSnapshot {
+                        db.runInTransaction {
+                            val before = records()
+                            val protected = protectedAccounts()
+                            val locked = closedPeriods.filterValues { it }.keys.toSet()
+                            operation()
+                            val after = records()
+                            val changed = (before.keys + after.keys).filter { before[it] != after[it] }
+                            val altered = changed.firstOrNull { it.period in locked }?.period
+                                ?: protectedAccounts().let { now -> protected.keys.firstOrNull { protected[it] != now[it] && closedPeriods[it] == true } }
+                            require(altered == null) { "El cambio afecta al periodo cerrado $altered. Reábrelo desde Resumen." }
+                            if (changed.isNotEmpty()) {
+                                persist()
+                                dao.putOptions(AccountOptions(json = settings.value.toJson().toString()))
+                                changed.forEach { key ->
+                                    dao.record(AccountEvent(origin = origin, period = key.period, kind = key.kind,
+                                        recordKey = key.key, beforeValue = before[key], afterValue = after[key]))
+                                }
+                            }
+                        }
+                        revision.value++
+                    }
+                }
+                onDataChanged?.invoke()
+            } finally { writing.value = false }
+        }
+    }
+
+    fun setPeriodClosed(period: String, closed: Boolean, reason: String, reviewed: com.gerar.controlelectrico.domain.Reconciliation) {
+        check(db.inTransaction())
+        require((closedPeriods[period] == true) != closed) { "El estado del periodo ya cambió." }
+        if (closed) {
+            require(runCatching { YearMonth.parse(period) }.isSuccess) { "El periodo debe tener formato AAAA-MM." }
+            val data = summaries()[period] ?: error("Faltan el recibo o las lecturas.")
+            require(data.results.isNotEmpty()) { "Faltan usuarios en este periodo." }
+            val actual = com.gerar.controlelectrico.domain.Reconciliation.from(receipts.first { it.period == period }, data)
+            require(actual == reviewed) { "Los importes cambiaron. Vuelve a revisar la conciliación." }
+            require(actual.difference == 0.0 || reason.isNotBlank()) { "Explica la diferencia para cerrar." }
+        } else require(reason.isNotBlank()) { "Indica el motivo de reapertura." }
+        val state = if (closed) "Cerrado" else "Abierto"
+        dao.record(AccountEvent(origin = "Android local", period = period, kind = "Periodo", recordKey = period,
+            beforeValue = if (closed) "Abierto" else "Cerrado", afterValue = state,
+            reason = if (closed) "Total: S/ ${reviewed.expected}; distribuido: S/ ${reviewed.distributed}; diferencia: S/ ${reviewed.difference}. ${reason.trim()}".trim() else reason.trim()))
+        closedPeriods[period] = closed
+    }
+
+    suspend fun history(period: String, limit: Int) = withContext(Dispatchers.IO) { dao.history(period, limit) }
+    suspend fun historyPeriods() = withContext(Dispatchers.IO) { dao.eventPeriods() }
+
+
+
+    private fun persist() {
         dao.clearUsers()
         dao.clearReceipts()
         dao.clearReadings()
@@ -331,7 +409,6 @@ class ElectricRepository(context: Context) {
         dao.upsertReadings(readings.map { it.toEntity() })
         dao.upsertServices(serviceExpenses.map { it.toEntity() })
         dao.upsertPayments(payments.map { it.toEntity() })
-        onDataChanged?.invoke()
     }
 
     private fun loadLegacyJson() {
@@ -677,6 +754,19 @@ class ElectricRepository(context: Context) {
         prefs.edit().putBoolean(KEY_DEFAULT_SERVICES_SEEDED, true).apply()
     }
 
+    private fun decodeSettings(next: JSONObject): AppSettings = AppSettings(
+        igvRate = next.optDouble("igvRate", 0.18),
+        roundUpToTenth = next.optBoolean("roundUpToTenth", true),
+        supplyAlias = next.optString("supplyAlias"),
+        accountHolder = next.optString("accountHolder"),
+        monthlyReminderEnabled = next.optBoolean("monthlyReminderEnabled", false),
+        reminderDay = next.optInt("reminderDay", 25).coerceIn(1, 28),
+        googleSheetId = next.optString("googleSheetId"),
+        googleSheetName = next.optString("googleSheetName"),
+        googleSheetUpdatedAt = next.optString("googleSheetUpdatedAt"),
+        updateRepositoryUrl = next.optString("updateRepositoryUrl", DEFAULT_UPDATE_REPOSITORY_URL)
+    )
+
     private fun loadSettings(): AppSettings = AppSettings(
         igvRate = prefs.getFloat(KEY_IGV_RATE, 0.18f).toDouble(),
         roundUpToTenth = prefs.getBoolean(KEY_ROUND_UP_TO_TENTH, true),
@@ -692,7 +782,12 @@ class ElectricRepository(context: Context) {
 
     private fun currentPeriod(): String = YearMonth.now().toString()
 
-    private companion object {
+    companion object {
+        private val opening = kotlinx.coroutines.sync.Mutex()
+        private var shared: ElectricRepository? = null
+        suspend fun open(context: Context): ElectricRepository = withContext(Dispatchers.IO) {
+            opening.withLock { shared ?: ElectricRepository(context.applicationContext).also { shared = it } }
+        }
         const val KEY_USERS = "users"
         const val KEY_RECEIPTS = "receipts"
         const val KEY_READINGS = "readings"

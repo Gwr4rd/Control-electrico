@@ -299,6 +299,7 @@ class SupabaseSyncManager(
             } else {
                 conflict.local
             }
+            require(choice != CONFLICT_MERGE || repository.closedPeriods.none { it.value }) { "Reabre los periodos cerrados antes de fusionar un conflicto." }
             val updated = updateRemote(
                 activeSession,
                 payload,
@@ -306,7 +307,7 @@ class SupabaseSyncManager(
             ) ?: error("La nube volvió a cambiar. Sincroniza e inténtalo nuevamente.")
             applyingRemote = true
             try {
-                repository.replaceFromSyncPayload(payload)
+                repository.write("Supabase") { replaceFromSyncPayload(payload) }
             } finally {
                 applyingRemote = false
             }
@@ -399,10 +400,10 @@ class SupabaseSyncManager(
         return rows.optJSONObject(0)?.toRemoteSnapshot()
     }
 
-    private fun acceptRemote(remote: SupabaseRemoteSnapshot) {
+    private suspend fun acceptRemote(remote: SupabaseRemoteSnapshot) {
         applyingRemote = true
         try {
-            repository.replaceFromSyncPayload(remote.payload)
+            repository.write("Supabase") { replaceFromSyncPayload(remote.payload) }
         } finally {
             applyingRemote = false
         }
@@ -736,6 +737,10 @@ class SupabaseSyncManager(
     }
 
     companion object {
+        private var shared: SupabaseSyncManager? = null
+        @Synchronized fun get(context: Context, repository: ElectricRepository): SupabaseSyncManager =
+            shared ?: SupabaseSyncManager(context.applicationContext, repository).also { shared = it }
+
         const val CONFLICT_CLOUD = "cloud"
         const val CONFLICT_MERGE = "merge"
         const val CONFLICT_DEVICE = "device"
