@@ -193,7 +193,7 @@ object ElectricCalculator {
     }
 
     private fun ceilToTenth(value: Double): Double {
-        return ceil(value * 10.0) / 10.0
+        return ceil(value * 10.0 - 1e-9) / 10.0
     }
 
     private fun roundPayment(value: Double, settings: AppSettings): Double {

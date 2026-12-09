@@ -30,7 +30,7 @@ export function serviceShareForUser(service, userId) {
 }
 
 function ceilTenth(value) {
-  return Math.ceil((value + Number.EPSILON) * 10) / 10;
+  return Math.ceil(value * 10 - 1e-9) / 10;
 }
 
 function roundPayment(value, settings) {
@@ -78,7 +78,8 @@ export function calculatePeriod(period, data) {
     })
   );
   const normalTotal = [...normalConsumption.values()].reduce((sum, value) => sum + value, 0);
-  const igvRate = Number(data.settings.igvRate) || 0.18;
+  const configuredIgv = Number(data.settings.igvRate);
+  const igvRate = Number.isFinite(configuredIgv) && configuredIgv >= 0 ? configuredIgv : 0.18;
 
   let results = activeUsers.map((user) => {
     const residual = isResidualInPeriod(user, period);

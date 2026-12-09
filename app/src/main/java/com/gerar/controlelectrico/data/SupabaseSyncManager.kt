@@ -294,21 +294,28 @@ class SupabaseSyncManager(
                 if (choice == CONFLICT_MERGE) "Fusionando respaldos" else "Conservando este dispositivo"
             )
             val activeSession = ensureFreshSession()
+            val localPayload = repository.exportSyncPayload()
+            val localFingerprint = fingerprint(localPayload)
             val payload = if (choice == CONFLICT_MERGE) {
-                mergePayloads(conflict.remote.payload, conflict.local)
+                mergePayloads(conflict.remote.payload, localPayload)
             } else {
-                conflict.local
+                localPayload
             }
             val updated = updateRemote(
                 activeSession,
                 payload,
                 conflict.remote.revision
             ) ?: error("La nube volvió a cambiar. Sincroniza e inténtalo nuevamente.")
-            applyingRemote = true
-            try {
-                repository.replaceFromSyncPayload(payload)
-            } finally {
-                applyingRemote = false
+            check(fingerprint(repository.exportSyncPayload()) == localFingerprint) {
+                "Hay cambios locales nuevos. Se conservan en este dispositivo; vuelve a sincronizar para compararlos con la nube."
+            }
+            if (choice == CONFLICT_MERGE) {
+                applyingRemote = true
+                try {
+                    repository.replaceFromSyncPayload(payload)
+                } finally {
+                    applyingRemote = false
+                }
             }
             finishUpload(updated, payload)
         } catch (error: Exception) {

@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.7.0",
+    "react-test-renderer": "19.2.7",
     "vite": "^7.0.4"
   },
   "packageManager": "pnpm@11.7.0"
