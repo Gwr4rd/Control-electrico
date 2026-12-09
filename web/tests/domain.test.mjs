@@ -114,3 +114,21 @@ test("general outstanding total sums every user balance", () => {
 
   assert.equal(totalOutstandingForPeriod("2026-02", results, ledger), 110);
 });
+
+test('exact tenths are not charged an extra tenth', async () => {
+  const {calculatePeriod}=await import('../src/domain.js');
+  const data=createInitialData();
+  data.users=[{userId:'U01',name:'Usuario',isActive:true}];
+  data.receipts=[{period:'2026-01',monthlyBill:0.1,externalKwh:1,ruralElectrification:0.1}];
+  data.readings=[{id:'r',period:'2026-01',userId:'U01',previousReading:0,currentReading:1}];
+  assert.equal(calculatePeriod('2026-01',data).results[0].finalTotal,0.1);
+});
+
+test('zero IGV is respected instead of being replaced by the default', async () => {
+  const {calculatePeriod}=await import('../src/domain.js');
+  const data=createInitialData();data.settings.igvRate=0;data.settings.roundUpToTenth=false;
+  data.users=[{userId:'U01',name:'Usuario',isActive:true}];
+  data.receipts=[{period:'2026-01',monthlyBill:10,externalKwh:10,priceKwhUpTo30:1,priceKwhOver30:1}];
+  data.readings=[{id:'r',period:'2026-01',userId:'U01',previousReading:0,currentReading:10}];
+  assert.equal(calculatePeriod('2026-01',data).results[0].finalTotal,10);
+});

@@ -13,7 +13,7 @@ import {
   signUpWithPassword,
   snapshotFingerprint,
   updateRemoteSnapshot
-} from "./supabaseSync";
+} from "./supabaseSync.js";
 
 const CONFIG_KEY = "control-electrico-supabase-config-v1";
 const SESSION_KEY = "control-electrico-supabase-session-v1";
@@ -30,8 +30,8 @@ function loadJson(key, fallback) {
 function initialConfig() {
   return normalizeSupabaseConfig(
     loadJson(CONFIG_KEY, {
-      url: import.meta.env.VITE_SUPABASE_URL || "",
-      anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || ""
+      url: import.meta.env?.VITE_SUPABASE_URL || "",
+      anonKey: import.meta.env?.VITE_SUPABASE_ANON_KEY || ""
     })
   );
 }
@@ -401,7 +401,7 @@ export function useSupabaseSync(data, replaceData) {
   const resolveConflict = useCallback(
     async (choice) => {
       const conflict = state.conflict;
-      if (!conflict?.remote) return;
+      if (syncingRef.current || !conflict?.remote) return;
       if (choice === "cloud") {
         acceptRemote(conflict.remote);
         return;
@@ -416,10 +416,12 @@ export function useSupabaseSync(data, replaceData) {
       }));
       try {
         const activeSession = await ensureFreshSession();
+        const localPayload = dataRef.current;
+        const localFingerprint = snapshotFingerprint(localPayload);
         const payload =
           choice === "merge"
-            ? mergeSnapshots(conflict.remote.payload, conflict.local)
-            : conflict.local;
+            ? mergeSnapshots(conflict.remote.payload, localPayload)
+            : localPayload;
         const updated = await updateRemoteSnapshot(
           configRef.current,
           activeSession,
@@ -427,7 +429,12 @@ export function useSupabaseSync(data, replaceData) {
           conflict.remote.revision
         );
         if (!updated) throw new Error("La nube volvió a cambiar. Sincroniza e inténtalo nuevamente.");
-        replaceData(payload);
+        // Keep the previous revision when new edits arrived during the request.
+        // The next sync must compare both copies again rather than overwrite either one.
+        if (snapshotFingerprint(dataRef.current) !== localFingerprint) {
+          throw new Error("Hay cambios locales nuevos. Se conservan en este dispositivo; vuelve a sincronizar para compararlos con la nube.");
+        }
+        if (choice === "merge") replaceData(payload);
         finishUpload(updated, payload);
       } catch (error) {
         setState({

@@ -1,0 +1,10 @@
+{
+  "format": "control_electrico_encrypted_backup",
+  "version": 1,
+  "salt": "AQEBAQEBAQEBAQEBAQEBAQ==",
+  "iv": "AgICAgICAgICAgIC",
+  "payload": "nkSLtHJVd3qefSspmrr+uJklUzwzx03g+rGkp5MpDuOjLedPwfL8lL23Z/ZbD2VkgudruDwDE3dZNW7K5kwLV0gWAWVMzp50WIub1uxgl/3h0WDVaLBRL+j7o18qGzb+5jRxphdMeLQpmDiimYEf+jwksZEYD4StVsk1W8UZe/y8HH+MM6YUFotJmqQM0qg=",
+  "algorithm": "AES-GCM",
+  "kdf": "PBKDF2-SHA256",
+  "iterations": 180000
+}

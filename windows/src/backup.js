@@ -11,6 +11,13 @@ export function buildBackupPayload(data) {
 }
 
 export function normalizeBackupPayload(parsed) {
+  const collections = ["users", "receipts", "readings", "services", "payments", "auditEvents"];
+  const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  if (!isRecord(parsed) || !collections.some((key) => Array.isArray(parsed[key]))
+      || collections.some((key) => key in parsed && (!Array.isArray(parsed[key]) || parsed[key].some((row) => !isRecord(row))))
+      || ("settings" in parsed && !isRecord(parsed.settings))) {
+    throw new Error("El archivo no es un respaldo válido de Control Eléctrico.");
+  }
   return {
     ...createInitialData(),
     users: parsed.users || [],
@@ -149,6 +156,8 @@ export function downloadCsv(data) {
       payment.notes || ""
     ])
   );
+  rows.push(["configuracion", JSON.stringify(data.settings)]);
+  (data.auditEvents || []).forEach((event) => rows.push(["historial", JSON.stringify(event)]));
   downloadBlob(
     new Blob([Papa.unparse(rows)], { type: "text/csv;charset=utf-8" }),
     `ControlElectrico_${timestamp()}.csv`
@@ -165,10 +174,17 @@ export async function importBackup(file, password = "") {
 
 function parseCsvBackup(text) {
   const result = Papa.parse(text, { skipEmptyLines: true });
+  if (result.errors.length || String(result.data[0]?.[0] || "").trim().toLowerCase() !== "seccion") {
+    throw new Error("El archivo CSV no es un respaldo válido de Control Eléctrico.");
+  }
   const data = createInitialData();
   result.data.slice(1).forEach((row) => {
     const section = String(row[0] || "").toLowerCase();
-    if (section === "usuario") {
+    if (section === "configuracion") {
+      data.settings = { ...data.settings, ...JSON.parse(row[1]) };
+    } else if (section === "historial") {
+      data.auditEvents.push(JSON.parse(row[1]));
+    } else if (section === "usuario") {
       data.users.push({
         userId: row[1],
         name: row[2],
@@ -234,7 +250,7 @@ function parseCsvBackup(text) {
       });
     }
   });
-  return data;
+  return normalizeBackupPayload(data);
 }
 
 async function decryptBackup(payload, password) {
@@ -242,7 +258,11 @@ async function decryptBackup(payload, password) {
   const salt = base64ToBytes(payload.salt);
   const iv = base64ToBytes(payload.iv);
   const encrypted = base64ToBytes(payload.payload || payload.data);
-  const key = await deriveKey(password, salt);
+  const iterations = payload.iterations ?? 120000;
+  if (!Number.isInteger(iterations) || iterations < 120000 || iterations > 1000000 || salt.length !== 16 || iv.length !== 12) {
+    throw new Error("Parámetros de cifrado no válidos.");
+  }
+  const key = await deriveKey(password, salt, iterations);
   try {
     const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, encrypted);
     return new TextDecoder().decode(decrypted);
@@ -251,7 +271,7 @@ async function decryptBackup(payload, password) {
   }
 }
 
-async function deriveKey(password, salt) {
+async function deriveKey(password, salt, iterations = 180000) {
   const material = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(password),
@@ -260,7 +280,7 @@ async function deriveKey(password, salt) {
     ["deriveKey"]
   );
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 180000, hash: "SHA-256" },
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
     material,
     { name: "AES-GCM", length: 256 },
     false,
@@ -292,7 +312,7 @@ function numberValue(value) {
 }
 
 function nullableNumber(value) {
-  return String(value || "").trim() ? numberValue(value) : null;
+  return String(value ?? "").trim() ? numberValue(value) : null;
 }
 
 function timestamp() {

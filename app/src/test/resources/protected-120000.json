@@ -1,0 +1,7 @@
+{
+  "format": "control_electrico_encrypted_backup",
+  "version": 1,
+  "salt": "AQEBAQEBAQEBAQEBAQEBAQ==",
+  "iv": "AgICAgICAgICAgIC",
+  "payload": "CU/Q8ExsbkuEhQPXgKV/8s5v33fS3eVC1OCtD61eLV7dJxEStmVQX1FEAFFBmGcy0K2fQ4Zam3X2RphmlL+02MBbkV1SG5jls0taqfbH/SriKa7pCz1BvaHeuKXFC727DpYjMrHJg2onuF3oMChOa/MVtCXS/AmOjo0XByzWMUi4oWSW1EwZLF8MJUsaPA4="
+}

@@ -294,10 +294,12 @@ class SupabaseSyncManager(
                 if (choice == CONFLICT_MERGE) "Fusionando respaldos" else "Conservando este dispositivo"
             )
             val activeSession = ensureFreshSession()
+            val localPayload = repository.exportSyncPayload()
+            val localFingerprint = fingerprint(localPayload)
             val payload = if (choice == CONFLICT_MERGE) {
-                mergePayloads(conflict.remote.payload, conflict.local)
+                mergePayloads(conflict.remote.payload, localPayload)
             } else {
-                conflict.local
+                localPayload
             }
             require(choice != CONFLICT_MERGE || repository.closedPeriods.none { it.value }) { "Reabre los periodos cerrados antes de fusionar un conflicto." }
             val updated = updateRemote(
@@ -305,11 +307,19 @@ class SupabaseSyncManager(
                 payload,
                 conflict.remote.revision
             ) ?: error("La nube volvió a cambiar. Sincroniza e inténtalo nuevamente.")
-            applyingRemote = true
-            try {
-                repository.write("Supabase") { replaceFromSyncPayload(payload) }
-            } finally {
-                applyingRemote = false
+            check(fingerprint(repository.exportSyncPayload()) == localFingerprint) {
+                "Hay cambios locales nuevos. Se conservan en este dispositivo; vuelve a sincronizar para compararlos con la nube."
+            }
+            if (choice == CONFLICT_MERGE) {
+                applyingRemote = true
+                try {
+                    repository.write("Supabase") {
+                        check(fingerprint(exportSyncPayload()) == localFingerprint) { "Los datos locales cambiaron durante la fusión." }
+                        replaceFromSyncPayload(payload)
+                    }
+                } finally {
+                    applyingRemote = false
+                }
             }
             finishUpload(updated, payload)
         } catch (error: Exception) {

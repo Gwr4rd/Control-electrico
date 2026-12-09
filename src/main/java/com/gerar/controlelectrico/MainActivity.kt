@@ -14,7 +14,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.util.Base64
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.IntentSenderRequest
@@ -139,12 +138,6 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.security.SecureRandom
-import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -200,7 +193,8 @@ private data class BackupData(
     val receipts: List<MonthlyReceipt>,
     val readings: List<MeterReading>,
     val services: List<ServiceExpense>,
-    val payments: List<UserPayment> = emptyList()
+    val payments: List<UserPayment> = emptyList(),
+    val settings: AppSettings? = null
 )
 
 private data class PendingImport(
@@ -375,6 +369,7 @@ private fun ControlElectricoApp(
                                 importedServices = pending.backup.services,
                                 importedPayments = pending.backup.payments
                             )
+                            pending.backup.settings?.let { saveSettings(it) }
                         } else {
                             mergeAllData(
                                 importedUsers = pending.backup.users,
@@ -2610,6 +2605,7 @@ private fun buildBackupCsv(repository: ElectricRepository): String {
                 )
             )
         }
+        appendCsvRow(listOf("configuracion", repository.settings.value.toBackupJson().toString()))
     }
 }
 
@@ -2638,7 +2634,8 @@ private fun ElectricRepository.snapshotBackupData(): BackupData {
         receipts = receipts.toList(),
         readings = readings.toList(),
         services = serviceExpenses.filter { it.amount > 0.0 },
-        payments = payments.toList()
+        payments = payments.toList(),
+        settings = settings.value
     )
 }
 
@@ -2695,45 +2692,11 @@ private fun parseBackupContent(raw: String, password: String = ""): BackupData {
     }
 }
 
-private fun encryptBackupJson(plainJson: String, password: String): String {
-    val salt = ByteArray(16)
-    val iv = ByteArray(12)
-    SecureRandom().nextBytes(salt)
-    SecureRandom().nextBytes(iv)
-    val secretKey = backupSecretKey(password, salt)
-    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(128, iv))
-    val encrypted = cipher.doFinal(plainJson.toByteArray(Charsets.UTF_8))
-    return JSONObject()
-        .put("format", "control_electrico_encrypted_backup")
-        .put("version", 1)
-        .put("createdAt", LocalDateTime.now().toString())
-        .put("salt", salt.base64())
-        .put("iv", iv.base64())
-        .put("payload", encrypted.base64())
-        .toString(2)
-}
+private fun encryptBackupJson(plainJson: String, password: String): String =
+    com.gerar.controlelectrico.data.BackupEncryption.encrypt(plainJson, password)
 
-private fun decryptBackupJson(root: JSONObject, password: String): String {
-    val salt = root.optString("salt").fromBase64()
-    val iv = root.optString("iv").fromBase64()
-    val payload = root.optString("payload").fromBase64()
-    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(Cipher.DECRYPT_MODE, backupSecretKey(password, salt), GCMParameterSpec(128, iv))
-    return cipher.doFinal(payload).toString(Charsets.UTF_8)
-}
-
-private fun backupSecretKey(password: String, salt: ByteArray): SecretKeySpec {
-    val spec = PBEKeySpec(password.toCharArray(), salt, 120_000, 256)
-    val keyBytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        .generateSecret(spec)
-        .encoded
-    return SecretKeySpec(keyBytes, "AES")
-}
-
-private fun ByteArray.base64(): String = Base64.encodeToString(this, Base64.NO_WRAP)
-
-private fun String.fromBase64(): ByteArray = Base64.decode(this, Base64.NO_WRAP)
+private fun decryptBackupJson(root: JSONObject, password: String): String =
+    com.gerar.controlelectrico.data.BackupEncryption.decrypt(root, password)
 
 private fun parseBackupJson(raw: String): BackupData {
     val root = JSONObject(raw)
@@ -2819,7 +2782,8 @@ private fun parseBackupJson(raw: String): BackupData {
     ) {
         error("archivo JSON sin datos reconocibles")
     }
-    return BackupData(users, receipts, readings, services, payments)
+    val settings = root.optJSONObject("settings")?.let { com.gerar.controlelectrico.data.BackupSettings.parse(it) }
+    return BackupData(users, receipts, readings, services, payments, settings)
 }
 
 private fun ElectricUser.toBackupJson(): JSONObject = JSONObject()
@@ -3010,11 +2974,15 @@ private fun parseBackupCsv(raw: String): BackupData {
     val readings = mutableListOf<MeterReading>()
     val services = mutableListOf<ServiceExpense>()
     val payments = mutableListOf<UserPayment>()
+    var settings: AppSettings? = null
 
     parseCsvRows(raw)
         .filter { row -> row.any { it.isNotBlank() } }
         .forEach { row ->
             when (row.valueAt(0).lowercase(Locale.US)) {
+                "configuracion" -> {
+                    settings = com.gerar.controlelectrico.data.BackupSettings.parse(JSONObject(row.valueAt(1)))
+                }
                 "usuario" -> {
                     val userId = row.valueAt(1).trim()
                     if (userId.isNotBlank()) {
@@ -3124,7 +3092,7 @@ private fun parseBackupCsv(raw: String): BackupData {
     ) {
         error("archivo sin datos reconocibles")
     }
-    return BackupData(users, receipts, readings, services, payments)
+    return BackupData(users, receipts, readings, services, payments, settings)
 }
 
 private fun parseCsvRows(raw: String): List<List<String>> {
