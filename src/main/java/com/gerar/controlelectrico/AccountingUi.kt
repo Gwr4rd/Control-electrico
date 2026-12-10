@@ -57,7 +57,7 @@ internal fun PeriodControl(repo: ElectricRepository, period: String, result: Rec
         Text("Conciliación · " + if (closed) "Cerrado" else "Abierto", style = MaterialTheme.typography.titleMedium)
         Text("Recibo: ${money(result.bill)} · Electricidad asignada: ${money(result.electricityAllocated)}")
         Text("Servicios: ${money(result.services)} · Servicios asignados: ${money(result.servicesAllocated)}")
-        Text("Redondeo eléctrico incluido: ${money(result.rounding)}")
+        Text("Ajuste por redondeo final: ${money(result.rounding)}")
         Text("Por distribuir: ${money(result.expected)} · Distribuido: ${money(result.distributed)}")
         Text("$label: ${money(kotlin.math.abs(result.difference))}", style = MaterialTheme.typography.titleMedium)
         if (result.difference != 0.0) Text("Diferencia eléctrica: ${money(result.electricGap)}. Diferencia en servicios: ${money(result.serviceGap)}. Revisa tarifas, participantes y redondeo.")

@@ -181,24 +181,101 @@ internal fun UsersScreen(repository: ElectricRepository, modifier: Modifier = Mo
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReadingsScreen(repository: ElectricRepository, modifier: Modifier = Modifier) {
     val task = rememberTask()
-    var editingId by rememberSaveable { mutableStateOf("") }
-    var period by rememberSaveable { mutableStateOf(repository.receipts.firstOrNull()?.period ?: currentPeriod()) }
+    var editorKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingDeleteReading by remember { mutableStateOf<MeterReading?>(null) }
+
+    pendingDeleteReading?.let { reading ->
+        ConfirmActionDialog(
+            title = "Eliminar lectura",
+            message = "Se eliminara la lectura de ${reading.userId} del periodo ${reading.period}.",
+            onDismiss = { pendingDeleteReading = null },
+            onConfirm = {
+                task {
+                    repository.write {
+                        deleteReading(reading)
+                    }
+                    pendingDeleteReading = null
+                }
+            }
+        )
+    }
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { NewRecordButton("Agregar lectura") { editorKey = "" } }
+
+        item { SectionTitle("Lecturas registradas") }
+
+        if (repository.readings.isEmpty()) {
+            item {
+                EmptyStateCard(
+                    icon = Icons.Default.Edit,
+                    title = "Sin lecturas internas",
+                    message = "Registra una lectura por usuario para activar el resumen del periodo."
+                )
+            }
+        }
+
+        items(repository.readings, key = { it.id }) { reading ->
+            val user = repository.users.firstOrNull { it.userId == reading.userId }
+            val isResidualUserInReadingPeriod = user?.isResidualInPeriod(reading.period) == true
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${reading.period} - ${reading.userId}", fontWeight = FontWeight.SemiBold)
+                        Text(user?.name.orEmpty().ifBlank { "Usuario no encontrado" })
+                        Text(if (isResidualUserInReadingPeriod) "Usuario residual" else "Lectura directa")
+                        Text("Anterior: ${reading.previousReading?.input().orEmpty()}  Actual: ${reading.currentReading?.input().orEmpty()}")
+                    }
+                    IconButton(onClick = { editorKey = reading.id }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar lectura")
+                    }
+                    IconButton(onClick = { pendingDeleteReading = reading }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Eliminar lectura")
+                    }
+                }
+            }
+        }
+    }
+
+    editorKey?.let { id ->
+        val original = repository.readings.firstOrNull { it.id == id }
+        if (id.isEmpty() || original != null) {
+            RecordEditorDialog(if (id.isEmpty()) "Nueva lectura" else "Editar lectura", onClose = { editorKey = null }) {
+                ReadingEditor(repository, original) { editorKey = null }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReadingEditor(repository: ElectricRepository, original: MeterReading?, onSaved: () -> Unit) {
+    val task = rememberTask()
+    val editingId = original?.id.orEmpty()
+    var period by rememberSaveable { mutableStateOf(original?.period ?: repository.receipts.firstOrNull()?.period ?: currentPeriod()) }
     var userId by rememberSaveable {
         mutableStateOf(
-            repository.users.firstOrNull { it.isActiveInPeriod(period) && !it.isResidualInPeriod(period) }?.userId
+            original?.userId ?: repository.users.firstOrNull { it.isActiveInPeriod(period) && !it.isResidualInPeriod(period) }?.userId
                 .orEmpty()
         )
     }
-    var internalDate by rememberSaveable { mutableStateOf("") }
-    var previousReading by rememberSaveable { mutableStateOf("") }
-    var currentReading by rememberSaveable { mutableStateOf("") }
-    var notes by rememberSaveable { mutableStateOf("") }
+    var internalDate by rememberSaveable { mutableStateOf(original?.internalReadingDate.orEmpty()) }
+    var previousReading by rememberSaveable { mutableStateOf(original?.previousReading?.input().orEmpty()) }
+    var currentReading by rememberSaveable { mutableStateOf(original?.currentReading?.input().orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(original?.notes.orEmpty()) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    var pendingDeleteReading by remember { mutableStateOf<MeterReading?>(null) }
     val eligible = repository.users.filter { it.isActiveInPeriod(period) && !it.isResidualInPeriod(period) }
     val readingWarnings = ReadingEntry.warnings(period, internalDate, previousReading.toNullableDoubleValue(), currentReading.toNullableDoubleValue()) +
         listOfNotNull(
@@ -244,127 +321,50 @@ internal fun ReadingsScreen(repository: ElectricRepository, modifier: Modifier =
         }
     }
 
-    pendingDeleteReading?.let { reading ->
-        ConfirmActionDialog(
-            title = "Eliminar lectura",
-            message = "Se eliminara la lectura de ${reading.userId} del periodo ${reading.period}.",
-            onDismiss = { pendingDeleteReading = null },
-            onConfirm = {
-                task {
-                    repository.write {
-                        deleteReading(reading)
-                    }
-                    pendingDeleteReading = null
-                }
-            }
-        )
-    }
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            FormCard(title = "Lectura interna") {
-                FormSectionLabel("Usuario y fecha")
-                TextInput("Periodo (AAAA-MM)", period) { period = it }
-                UserDropdown("Usuario", userId, eligible.map { UserOption(it.userId, "${it.name} (${it.userId})") }) { next ->
-                    if (userId != next) {
-                        userId = next
-                        currentReading = ""
-                        applyPreviousReadingSuggestion(nextUserId = next)
-                    }
-                }
-                FormSectionLabel("Lectura")
-                Button(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.DateRange, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (internalDate.isBlank()) "Elegir fecha de lectura" else "Fecha de lectura: $internalDate")
-                }
-                DecimalInput("Lectura anterior", previousReading) { previousReading = it }
-                DecimalInput("Lectura actual", currentReading) { currentReading = it }
-                TextInput("Observaciones", notes, singleLine = false) { notes = it }
-                if (readingWarnings.isNotEmpty() && (internalDate.isNotBlank() || currentReading.isNotBlank() || eligible.isEmpty())) {
-                    ValidationWarningsCard(readingWarnings)
-                }
-                SaveButton(
-                    enabled = readingWarnings.isEmpty(),
-                    text = "Guardar lectura"
-                ) {
-                    task {
-                        repository.write {
-                            saveReading(
-                                MeterReading(
-                                    id = editingId,
-                                    period = period.trim(),
-                                    userId = userId.trim(),
-                                    isResidual = false,
-                                    internalReadingDate = internalDate.trim(),
-                                    previousReading = previousReading.toNullableDoubleValue(),
-                                    currentReading = currentReading.toNullableDoubleValue(),
-                                    notes = notes.trim()
-                                )
-                            )
-                        }
-                        editingId = ""
-                        previousReading = ""
-                        currentReading = ""
-                        notes = ""
-                    }
-                }
-            }
+    FormSectionLabel("Usuario y fecha")
+    TextInput("Periodo (AAAA-MM)", period) { period = it }
+    UserDropdown("Usuario", userId, eligible.map { UserOption(it.userId, "${it.name} (${it.userId})") }) { next ->
+        if (userId != next) {
+            userId = next
+            currentReading = ""
+            applyPreviousReadingSuggestion(nextUserId = next)
         }
-
-        item { SectionTitle("Lecturas registradas") }
-
-        if (repository.readings.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    icon = Icons.Default.Edit,
-                    title = "Sin lecturas internas",
-                    message = "Registra una lectura por usuario para activar el resumen del periodo."
+    }
+    FormSectionLabel("Lectura")
+    Button(
+        onClick = { showDatePicker = true },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(Icons.Default.DateRange, contentDescription = null)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(if (internalDate.isBlank()) "Elegir fecha de lectura" else "Fecha de lectura: $internalDate")
+    }
+    DecimalInput("Lectura anterior", previousReading) { previousReading = it }
+    DecimalInput("Lectura actual", currentReading) { currentReading = it }
+    TextInput("Observaciones", notes, singleLine = false) { notes = it }
+    if (readingWarnings.isNotEmpty() && (internalDate.isNotBlank() || currentReading.isNotBlank() || eligible.isEmpty())) {
+        ValidationWarningsCard(readingWarnings)
+    }
+    SaveButton(
+        enabled = readingWarnings.isEmpty(),
+        text = if (editingId.isEmpty()) "Guardar lectura" else "Actualizar lectura"
+    ) {
+        task {
+            repository.write {
+                saveReading(
+                    MeterReading(
+                        id = editingId,
+                        period = period.trim(),
+                        userId = userId.trim(),
+                        isResidual = false,
+                        internalReadingDate = internalDate.trim(),
+                        previousReading = previousReading.toNullableDoubleValue(),
+                        currentReading = currentReading.toNullableDoubleValue(),
+                        notes = notes.trim()
+                    )
                 )
             }
-        }
-
-        items(repository.readings, key = { it.id }) { reading ->
-            val user = repository.users.firstOrNull { it.userId == reading.userId }
-            val isResidualUserInReadingPeriod = user?.isResidualInPeriod(reading.period) == true
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("${reading.period} - ${reading.userId}", fontWeight = FontWeight.SemiBold)
-                        Text(user?.name.orEmpty().ifBlank { "Usuario no encontrado" })
-                        Text(if (isResidualUserInReadingPeriod) "Usuario residual" else "Lectura directa")
-                        Text("Anterior: ${reading.previousReading?.input().orEmpty()}  Actual: ${reading.currentReading?.input().orEmpty()}")
-                    }
-                    IconButton(
-                        onClick = {
-                            editingId = reading.id
-                            period = reading.period
-                            userId = reading.userId
-                            internalDate = reading.internalReadingDate
-                            previousReading = reading.previousReading?.input().orEmpty()
-                            currentReading = reading.currentReading?.input().orEmpty()
-                            notes = reading.notes
-                        }
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = "Editar lectura")
-                    }
-                    IconButton(onClick = { pendingDeleteReading = reading }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar lectura")
-                    }
-                }
-            }
+            onSaved()
         }
     }
 }
@@ -431,23 +431,9 @@ private fun serviceIcon(serviceName: String): ImageVector {
 @Composable
 internal fun ServicesScreen(repository: ElectricRepository, modifier: Modifier = Modifier) {
     val task = rememberTask()
-    var editingId by rememberSaveable { mutableStateOf("") }
-    var period by rememberSaveable { mutableStateOf(repository.receipts.firstOrNull()?.period ?: currentPeriod()) }
-    var selectedService by rememberSaveable { mutableStateOf(serviceOptions.first()) }
-    var customServiceName by rememberSaveable { mutableStateOf("") }
-    var amount by rememberSaveable { mutableStateOf("") }
-    var isActive by rememberSaveable { mutableStateOf(true) }
-    var splitCost by rememberSaveable { mutableStateOf(true) }
-    var participantCount by rememberSaveable {
-        mutableStateOf(repository.users.count { it.isActiveInPeriod(period) }.coerceAtLeast(1).toString())
-    }
-    var participantUserIdsRaw by rememberSaveable { mutableStateOf("") }
-    var notes by rememberSaveable { mutableStateOf("") }
+    var editorKey by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDeleteService by remember { mutableStateOf<ServiceExpense?>(null) }
-    val serviceName = selectedServiceName(selectedService, customServiceName)
     val visibleServices = repository.serviceExpenses.filter { it.amount > 0.0 }
-    val selectedParticipantIds = participantUserIdsRaw.toParticipantIds()
-    val activeUsersForService = repository.users.filter { it.isActiveInPeriod(period) }
 
     pendingDeleteService?.let { service ->
         ConfirmActionDialog(
@@ -471,81 +457,7 @@ internal fun ServicesScreen(repository: ElectricRepository, modifier: Modifier =
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            FormCard(title = "Servicios y otros gastos") {
-                FormSectionLabel("Datos del servicio")
-                TextInput("Periodo (YYYY-MM)", period) { period = it }
-                PeriodDropdown(
-                    label = "Servicio",
-                    selected = selectedService,
-                    options = serviceOptions,
-                    onSelected = { selected ->
-                        selectedService = selected
-                        if (selected != OTHER_SERVICE_OPTION) customServiceName = ""
-                    }
-                )
-                if (selectedService == OTHER_SERVICE_OPTION) {
-                    TextInput("Nombre del servicio", customServiceName) { customServiceName = it }
-                }
-                DecimalInput("Monto total S/", amount) { amount = it }
-                FormSectionLabel("Distribucion")
-                ToggleRow("Activo", isActive) { isActive = it }
-                ToggleRow("Dividir costo", splitCost) { splitCost = it }
-                if (splitCost) {
-                    DecimalInput("Usuarios que usan/pagan", participantCount) { participantCount = it }
-                    if (activeUsersForService.isNotEmpty()) {
-                        Text("Participantes especificos", style = MaterialTheme.typography.labelLarge)
-                        ParticipantChips(
-                            users = activeUsersForService,
-                            selectedIds = selectedParticipantIds,
-                            onToggle = { user, checked ->
-                                participantUserIdsRaw = selectedParticipantIds
-                                    .toMutableSet()
-                                    .apply {
-                                        if (checked) add(user.userId) else remove(user.userId)
-                                    }
-                                    .sorted()
-                                    .joinToString("|")
-                                val selectedCount = participantUserIdsRaw.toParticipantIds().size
-                                if (selectedCount > 0) participantCount = selectedCount.toString()
-                            }
-                        )
-                    }
-                }
-                TextInput("Notas", notes, singleLine = false) { notes = it }
-                SaveButton(
-                    enabled = period.isNotBlank() && serviceName.isNotBlank() && amount.toDoubleValue() > 0.0,
-                    text = if (editingId.isBlank()) "Guardar servicio" else "Actualizar servicio"
-                ) {
-                    task {
-                        repository.write {
-                            saveServiceExpense(
-                                ServiceExpense(
-                                    id = editingId,
-                                    period = period.trim(),
-                                    name = serviceName,
-                                    amount = amount.toDoubleValue(),
-                                    isActive = isActive,
-                                    splitCost = splitCost,
-                                    participantCount = if (splitCost) selectedParticipantIds.size.takeIf { it > 0 } ?: participantCount.toIntValue() else 1,
-                                    participantUserIds = if (splitCost) selectedParticipantIds else emptyList(),
-                                    notes = notes.trim()
-                                )
-                            )
-                        }
-                        editingId = ""
-                        selectedService = serviceOptions.first()
-                        customServiceName = ""
-                        amount = ""
-                        isActive = true
-                        splitCost = true
-                        participantCount = repository.users.count { it.isActiveInPeriod(period) }.coerceAtLeast(1).toString()
-                        participantUserIdsRaw = ""
-                        notes = ""
-                    }
-                }
-            }
-        }
+        item { NewRecordButton("Agregar nuevo servicio") { editorKey = "" } }
 
         item { SectionTitle("Servicios registrados") }
 
@@ -595,21 +507,7 @@ internal fun ServicesScreen(repository: ElectricRepository, modifier: Modifier =
                             }
                         }
                     )
-                    IconButton(
-                        onClick = {
-                            editingId = service.id
-                            period = service.period
-                            val option = matchingServiceOption(service.name)
-                            selectedService = option
-                            customServiceName = if (option == OTHER_SERVICE_OPTION) service.name else ""
-                            amount = service.amount.input()
-                            isActive = service.isActive
-                            splitCost = service.splitCost
-                            participantCount = service.participantCount.toString()
-                            participantUserIdsRaw = service.participantUserIds.joinToString("|")
-                            notes = service.notes
-                        }
-                    ) {
+                    IconButton(onClick = { editorKey = service.id }) {
                         Icon(Icons.Default.Edit, contentDescription = "Editar servicio")
                     }
                     IconButton(onClick = { pendingDeleteService = service }) {
@@ -617,6 +515,99 @@ internal fun ServicesScreen(repository: ElectricRepository, modifier: Modifier =
                     }
                 }
             }
+        }
+    }
+
+    editorKey?.let { id ->
+        val original = repository.serviceExpenses.firstOrNull { it.id == id }
+        if (id.isEmpty() || original != null) {
+            RecordEditorDialog(if (id.isEmpty()) "Nuevo servicio" else "Editar servicio", onClose = { editorKey = null }) {
+                ServiceEditor(repository, original) { editorKey = null }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceEditor(repository: ElectricRepository, original: ServiceExpense?, onSaved: () -> Unit) {
+    val task = rememberTask()
+    val editingId = original?.id.orEmpty()
+    var period by rememberSaveable { mutableStateOf(original?.period ?: repository.receipts.firstOrNull()?.period ?: currentPeriod()) }
+    var selectedService by rememberSaveable { mutableStateOf(original?.let { matchingServiceOption(it.name) } ?: serviceOptions.first()) }
+    var customServiceName by rememberSaveable { mutableStateOf(original?.name?.takeIf { matchingServiceOption(it) == OTHER_SERVICE_OPTION }.orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf(original?.amount?.input().orEmpty()) }
+    var isActive by rememberSaveable { mutableStateOf(original?.isActive ?: true) }
+    var splitCost by rememberSaveable { mutableStateOf(original?.splitCost ?: true) }
+    var participantCount by rememberSaveable {
+        mutableStateOf(original?.participantCount?.toString() ?: repository.users.count { it.isActiveInPeriod(period) }.coerceAtLeast(1).toString())
+    }
+    var participantUserIdsRaw by rememberSaveable { mutableStateOf(original?.participantUserIds?.joinToString("|").orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(original?.notes.orEmpty()) }
+    val serviceName = selectedServiceName(selectedService, customServiceName)
+    val selectedParticipantIds = participantUserIdsRaw.toParticipantIds()
+    val activeUsersForService = repository.users.filter { it.isActiveInPeriod(period) }
+
+    FormSectionLabel("Datos del servicio")
+    TextInput("Periodo (YYYY-MM)", period) { period = it }
+    PeriodDropdown(
+        label = "Servicio",
+        selected = selectedService,
+        options = serviceOptions,
+        onSelected = { selected ->
+            selectedService = selected
+            if (selected != OTHER_SERVICE_OPTION) customServiceName = ""
+        }
+    )
+    if (selectedService == OTHER_SERVICE_OPTION) {
+        TextInput("Nombre del servicio", customServiceName) { customServiceName = it }
+    }
+    DecimalInput("Monto total S/", amount) { amount = it }
+    FormSectionLabel("Distribucion")
+    ToggleRow("Activo", isActive) { isActive = it }
+    ToggleRow("Dividir costo", splitCost) { splitCost = it }
+    if (splitCost) {
+        DecimalInput("Usuarios que usan/pagan", participantCount) { participantCount = it }
+        if (activeUsersForService.isNotEmpty()) {
+            Text("Participantes especificos", style = MaterialTheme.typography.labelLarge)
+            ParticipantChips(
+                users = activeUsersForService,
+                selectedIds = selectedParticipantIds,
+                onToggle = { user, checked ->
+                    participantUserIdsRaw = selectedParticipantIds
+                        .toMutableSet()
+                        .apply {
+                            if (checked) add(user.userId) else remove(user.userId)
+                        }
+                        .sorted()
+                        .joinToString("|")
+                    val selectedCount = participantUserIdsRaw.toParticipantIds().size
+                    if (selectedCount > 0) participantCount = selectedCount.toString()
+                }
+            )
+        }
+    }
+    TextInput("Notas", notes, singleLine = false) { notes = it }
+    SaveButton(
+        enabled = period.isNotBlank() && serviceName.isNotBlank() && amount.toDoubleValue() > 0.0,
+        text = if (editingId.isBlank()) "Guardar servicio" else "Actualizar servicio"
+    ) {
+        task {
+            repository.write {
+                saveServiceExpense(
+                    ServiceExpense(
+                        id = editingId,
+                        period = period.trim(),
+                        name = serviceName,
+                        amount = amount.toDoubleValue(),
+                        isActive = isActive,
+                        splitCost = splitCost,
+                        participantCount = if (splitCost) selectedParticipantIds.size.takeIf { it > 0 } ?: participantCount.toIntValue() else 1,
+                        participantUserIds = if (splitCost) selectedParticipantIds else emptyList(),
+                        notes = notes.trim()
+                    )
+                )
+            }
+            onSaved()
         }
     }
 }

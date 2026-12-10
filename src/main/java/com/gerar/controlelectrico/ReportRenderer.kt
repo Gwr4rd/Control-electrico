@@ -28,23 +28,41 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-internal fun shareUserSummaryImage(
+internal fun PaymentResult.roundingAdjustment(): Double? =
+    (finalTotalWithServices - finalTotal - serviceShare).takeIf { kotlin.math.abs(it) >= 0.005 }
+
+internal fun PaymentResult.electricDetail(): List<Pair<String, Double>> = buildList {
+    add("Energía consumida" to energyAmount)
+    if (fixedChargeShare != 0.0) add("Cargo fijo" to fixedChargeShare)
+    if (maintenanceShare != 0.0) add("Mantenimiento y reposición" to maintenanceShare)
+    if (lightingShare != 0.0) add("Alumbrado público" to lightingShare)
+    if (igv != 0.0) add("IGV" to igv)
+    if (ruralElectrification != 0.0) add("Electrificación rural (Ley N° 28749)" to ruralElectrification)
+    val adjustment = finalTotal - totalBeforeRounding
+    if (kotlin.math.abs(adjustment) >= 0.005)
+        add((if (isResidual) "Ajuste al saldo residual" else "Redondeo histórico") to adjustment)
+}
+
+internal fun buildSummaryImageIntent(
     context: Context,
     period: String,
     result: PaymentResult,
     balance: PaymentBalance?,
-    activeServices: List<ServiceExpense>
-) {
+    activeServices: List<ServiceExpense>,
+    chartPoints: List<ConsumptionPoint>
+): Intent {
     val userServices = activeServices
         .map { service -> service to serviceShareForUser(service, result.userId) }
         .filter { (_, amount) -> amount > 0.0 }
     val previousDebts = balance?.previousDebtItems.orEmpty()
     val totalToPay = balance?.outstandingAmount()
-        ?: (result.finalTotal + userServices.sumOf { (_, amount) -> amount })
-    val rowCount = 5 + userServices.size + previousDebts.size +
+        ?: result.finalTotalWithServices
+    val details = result.electricDetail()
+    val rowCount = 6 + details.size + userServices.size + previousDebts.size +
         if ((balance?.amountPaid ?: 0.0) > 0.0) 1 else 0
     val width = 1080
-    val height = maxOf(1240, 720 + rowCount * 82)
+    val points = chartPoints.takeLast(12)
+    val height = maxOf(1240, 720 + rowCount * 82) + if (points.isEmpty()) 0 else 250
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -129,7 +147,8 @@ internal fun shareUserSummaryImage(
     canvas.drawText("DETALLE DEL PERIODO", 84f, y, paint)
     y += 60f
     y = drawRow("Consumo en kWh", result.consumptionKwh.kwh(), y)
-    y = drawRow("Consumo eléctrico", result.finalTotal.money(), y)
+    details.forEach { (label, amount) -> y = drawRow(label, amount.money(), y) }
+    y = drawRow("Total por consumo eléctrico", result.finalTotal.money(), y, important = true)
 
     if (userServices.isNotEmpty()) {
         y += 18f
@@ -140,6 +159,8 @@ internal fun shareUserSummaryImage(
             y = drawRow(service.summaryServiceName(), amount.money(), y)
         }
     }
+
+    result.roundingAdjustment()?.let { y = drawRow("Redondeo final", it.money(), y) }
 
     if (previousDebts.isNotEmpty()) {
         y += 18f
@@ -171,6 +192,26 @@ internal fun shareUserSummaryImage(
     canvas.drawText("TOTAL A PAGAR", 104f, y + 25f, paint)
     configureText(42f, darkGreen, true, Paint.Align.RIGHT)
     canvas.drawText(totalToPay.money(), width - 104f, y + 29f, paint)
+
+    if (points.isNotEmpty()) {
+        val top = y + 150f
+        val baseline = top + 110f
+        val slot = (width - 168f) / points.size
+        val maxKwh = points.maxOf { it.kwh }.coerceAtLeast(1.0)
+        configureText(25f, textColor, true)
+        canvas.drawText("Consumo mensual (kWh)", 84f, top - 22f, paint)
+        paint.color = line
+        canvas.drawLine(84f, baseline, width - 84f, baseline, paint)
+        points.forEachIndexed { i, point ->
+            val center = 84f + (i + 0.5f) * slot
+            val halfWidth = minOf(10f, slot * 0.18f)
+            paint.color = android.graphics.Color.rgb(48, 94, 169)
+            canvas.drawRect(center - halfWidth, baseline - (110f * point.kwh / maxKwh).toFloat(),
+                center + halfWidth, baseline, paint)
+            configureText(18f, muted, align = Paint.Align.CENTER)
+            canvas.drawText(point.period.takeLast(5), center, baseline + 24f, paint)
+        }
+    }
 
     configureText(21f, muted, false, Paint.Align.CENTER)
     canvas.drawText(
@@ -208,7 +249,7 @@ internal fun shareUserSummaryImage(
         clipData = ClipData.newUri(context.contentResolver, "Resumen Control Eléctrico", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(shareIntent, "Compartir resumen"))
+    return Intent.createChooser(shareIntent, "Compartir resumen")
 }
 
 internal fun buildSummaryPdfBytes(
@@ -417,12 +458,14 @@ internal fun buildSummaryPdfBytes(
                 .filter { (_, amount) -> amount > 0.0 }
             drawSection("Detalle del usuario")
             drawRow("Consumo en kWh", result.consumptionKwh.kwh())
+            result.electricDetail().forEach { (label, amount) -> drawRow(label, amount.money(), indent = 6f) }
             drawRow("Total a pagar por consumo eléctrico", result.finalTotal.money())
             if (userServiceShares.isNotEmpty()) {
                 userServiceShares.forEach { (service, amount) ->
                     drawRow(service.summaryServiceName(), amount.money(), indent = 6f)
                 }
             }
+            result.roundingAdjustment()?.let { drawRow("Redondeo final", it.money()) }
             val balance = paymentBalances[period to result.userId]
             if (balance != null) {
                 drawRow("Total del periodo", balance.currentPeriodAmount.money(), important = true)
@@ -477,6 +520,7 @@ internal fun buildSummaryPdfBytes(
         }
     }
 
+    if (chartPoints.isNotEmpty()) ensureSpace(198f)
     drawSection("Gráfico de consumo")
     if (chartPoints.isEmpty()) {
         drawRow("Estado", "Sin datos suficientes para graficar")
@@ -494,25 +538,20 @@ internal fun buildSummaryPdfBytes(
             strokeWidth = 1.2f
         }
         val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(30, 125, 82)
+            color = android.graphics.Color.rgb(48, 94, 169)
         }
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.rgb(70, 80, 86)
             textSize = 8f
         }
-        val gap = 7f
-        val barWidth = (
-            (chartWidth - gap * (points.size - 1).coerceAtLeast(0)) /
-                points.size.coerceAtLeast(1)
-            ).coerceIn(8f, 34f)
-        val groupWidth = barWidth * points.size + gap * (points.size - 1).coerceAtLeast(0)
-        val chartStart = chartLeft + (chartWidth - groupWidth) / 2f
+        val slot = chartWidth / points.size
+        val barWidth = minOf(12f, slot * 0.38f)
 
         pdfCanvas.drawLine(chartLeft, chartBottom, chartLeft + chartWidth, chartBottom, axisPaint)
         pdfCanvas.drawLine(chartLeft, chartTop, chartLeft, chartBottom, axisPaint)
         points.forEachIndexed { index, point ->
             val ratio = (point.kwh / maxKwh).coerceIn(0.0, 1.0).toFloat()
-            val left = chartStart + index * (barWidth + gap)
+            val left = chartLeft + (index + 0.5f) * slot - barWidth / 2
             val barHeight = chartHeight * ratio
             pdfCanvas.drawRect(left, chartBottom - barHeight, left + barWidth, chartBottom, barPaint)
             val label = point.period.takeLast(5)

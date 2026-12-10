@@ -28,6 +28,8 @@ import com.gerar.controlelectrico.domain.PaymentLedger
 class ElectricRepository internal constructor(context: Context, private val db: ControlElectricoDatabase = ControlElectricoDatabase.get(context)) {
     private val writer = kotlinx.coroutines.sync.Mutex()
     val closedPeriods = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    private val legacyClosures = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    val legacyThrough: String get() = legacyClosures.keys.maxOrNull().orEmpty()
     val revision = mutableStateOf(0)
     val writing = mutableStateOf(false)
     private val prefs = context.getSharedPreferences("electric_control_data", Context.MODE_PRIVATE)
@@ -51,7 +53,13 @@ class ElectricRepository internal constructor(context: Context, private val db: 
             }
             settings.value = dao.options()?.let { decodeSettings(JSONObject(it)) } ?: settings.value
             dao.putOptions(AccountOptions(json = settings.value.toJson().toString()))
-            dao.periodEvents().forEach { closedPeriods[it.period] = it.afterValue == "Cerrado" }
+            dao.periodEvents().forEach { event ->
+                val closed = event.afterValue == "Cerrado"
+                closedPeriods[event.period] = closed
+                // Carry-forward debt makes earlier periods part of an existing close, too.
+                if (closed && event.origin == "Android local") legacyClosures[event.period] = true
+                else legacyClosures.remove(event.period)
+            }
             seedDefaultServicesIfNeeded()
         }
     }
@@ -329,7 +337,7 @@ class ElectricRepository internal constructor(context: Context, private val db: 
     }
 
     private fun summaries() = receipts.filter { r -> readings.any { it.period == r.period } }.associate { r ->
-        r.period to ElectricCalculator.calculatePeriod(r.period, users, r, readings, serviceExpenses, settings.value)
+        r.period to ElectricCalculator.calculatePeriod(r.period, users, r, readings, serviceExpenses, settings.value, r.period <= legacyThrough)
     }
 
     private fun protectedAccounts(): Map<String, Any> {
@@ -387,10 +395,11 @@ class ElectricRepository internal constructor(context: Context, private val db: 
             require(actual.difference == 0.0 || reason.isNotBlank()) { "Explica la diferencia para cerrar." }
         } else require(reason.isNotBlank()) { "Indica el motivo de reapertura." }
         val state = if (closed) "Cerrado" else "Abierto"
-        dao.record(AccountEvent(origin = "Android local", period = period, kind = "Periodo", recordKey = period,
+        dao.record(AccountEvent(origin = "Android local · cierre v2", period = period, kind = "Periodo", recordKey = period,
             beforeValue = if (closed) "Abierto" else "Cerrado", afterValue = state,
             reason = if (closed) "Total: S/ ${reviewed.expected}; distribuido: S/ ${reviewed.distributed}; diferencia: S/ ${reviewed.difference}. ${reason.trim()}".trim() else reason.trim()))
         closedPeriods[period] = closed
+        if (!closed) legacyClosures.remove(period)
     }
 
     suspend fun history(period: String, limit: Int) = withContext(Dispatchers.IO) { dao.history(period, limit) }

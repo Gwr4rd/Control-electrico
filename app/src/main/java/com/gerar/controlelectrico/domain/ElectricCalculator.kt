@@ -1,5 +1,7 @@
 package com.gerar.controlelectrico.domain
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -13,7 +15,8 @@ object ElectricCalculator {
         receipt: MonthlyReceipt?,
         readings: List<MeterReading>,
         services: List<ServiceExpense> = emptyList(),
-        settings: AppSettings = AppSettings()
+        settings: AppSettings = AppSettings(),
+        legacyRounding: Boolean = false
     ): PeriodSummary {
         if (receipt == null || period.isBlank()) {
             return emptySummary(period, "Falta registrar el recibo del periodo")
@@ -82,7 +85,7 @@ object ElectricCalculator {
             val serviceShare = activeServices.sumOf { service ->
                 serviceShareForUser(service, user.userId)
             }
-            val finalElectricTotal = roundPayment(totalBeforeRounding, settings)
+            val finalElectricTotal = if (legacyRounding) legacyElectric(totalBeforeRounding, settings) else totalBeforeRounding
 
             PaymentResult(
                 userId = user.userId,
@@ -93,15 +96,16 @@ object ElectricCalculator {
                 thresholdKwh = threshold,
                 energyAmount = energyAmount,
                 fixedCharges = fixedPerUser,
+                fixedChargeShare = receipt.fixedCharge / participants,
+                maintenanceShare = receipt.maintenance / participants,
+                lightingShare = receipt.publicLighting / participants,
                 subtotal = subtotal,
                 igv = igv,
                 ruralElectrification = ruralPerUser,
                 totalBeforeRounding = totalBeforeRounding,
                 finalTotal = if (isUserResidual) 0.0 else finalElectricTotal,
                 serviceShare = serviceShare,
-                finalTotalWithServices = ceilToTenth(
-                    (if (isUserResidual) 0.0 else finalElectricTotal) + serviceShare
-                ),
+                finalTotalWithServices = periodCharge(finalElectricTotal + serviceShare, settings, legacyRounding),
                 notes = listOf(reading?.notes.orEmpty(), missingReadingNote)
                     .filter { it.isNotBlank() }
                     .joinToString(" - ")
@@ -116,10 +120,11 @@ object ElectricCalculator {
             if (!result.isResidual) {
                 result
             } else {
-                val residualTotal = roundPayment(max(receipt.monthlyBill - normalTotalBeforeRounding, 0.0), settings)
+                val rawResidual = max(receipt.monthlyBill - normalTotalBeforeRounding, 0.0)
+                val residualTotal = if (legacyRounding) legacyElectric(rawResidual, settings) else rawResidual
                 result.copy(
                     finalTotal = residualTotal,
-                    finalTotalWithServices = ceilToTenth(residualTotal + result.serviceShare),
+                    finalTotalWithServices = periodCharge(residualTotal + result.serviceShare, settings, legacyRounding),
                     notes = result.notes.ifBlank { "Pago residual = recibo - suma de otros usuarios" }
                 )
             }
@@ -135,7 +140,7 @@ object ElectricCalculator {
             serviceExpensesTotal = serviceExpensesTotal,
             serviceSharePerParticipant = serviceSharePerParticipant,
             totalAssigned = totalAssigned,
-            totalAssignedWithServices = totalAssigned + serviceExpensesTotal,
+            totalAssignedWithServices = results.sumOf { it.finalTotalWithServices },
             receiptDifference = receipt.monthlyBill - totalAssigned,
             residualStatus = residualStatus,
             results = results.sortedBy { it.userId }
@@ -196,7 +201,13 @@ object ElectricCalculator {
         return ceil(value * 10.0 - 1e-9) / 10.0
     }
 
-    private fun roundPayment(value: Double, settings: AppSettings): Double {
+    private fun periodCharge(raw: Double, settings: AppSettings, legacy: Boolean): Double {
+        if (legacy) return raw // Historical ledger used the rounded electricity plus the exact service share.
+        val cents = BigDecimal.valueOf(raw).setScale(2, RoundingMode.HALF_UP)
+        return if (settings.roundUpToTenth) cents.setScale(1, RoundingMode.CEILING).toDouble() else cents.toDouble()
+    }
+
+    private fun legacyElectric(value: Double, settings: AppSettings): Double {
         return if (settings.roundUpToTenth) ceilToTenth(value) else kotlin.math.round(value * 100.0) / 100.0
     }
 

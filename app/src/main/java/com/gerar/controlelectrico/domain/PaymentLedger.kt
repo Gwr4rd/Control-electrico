@@ -15,7 +15,7 @@ object PaymentLedger {
         summaries.keys.sorted().forEach { period ->
             summaries.getValue(period).results.forEach { result ->
                 val key = period to result.userId
-                val currentAmount = result.finalTotal + result.serviceShare
+                val currentAmount = result.finalTotalWithServices
                 val previousDebtItems = carriedByUser[result.userId].orEmpty()
                     .map { it.copy() }
                 val previousBalance = previousDebtItems.sumOf { it.remainingAmount }

@@ -48,6 +48,17 @@ class PdfFlowTest {
         val bill = MonthlyReceipt(period, "", "", 10.0, 10.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0)
         val user = ElectricUser("A", "Prueba", "M1", true, true)
         val summary = ElectricCalculator.calculatePeriod(period, listOf(user), bill, emptyList())
+        val chooser = buildSummaryImageIntent(ctx, period, summary.results.single(), null, emptyList(), listOf(ConsumptionPoint(period, 10.0)))
+        val send = chooser.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!
+        val image = send.getParcelableExtra<Uri>(android.content.Intent.EXTRA_STREAM)!!
+        ctx.contentResolver.openInputStream(image)!!.use { stream ->
+            val bitmap = android.graphics.BitmapFactory.decodeStream(stream)
+            assertEquals(1080, bitmap.width)
+            assertTrue(bitmap.height > bitmap.width)
+            val blue = android.graphics.Color.rgb(48, 94, 169)
+            assertTrue((0 until bitmap.height).any { bitmap.getPixel(bitmap.width / 2, it) == blue })
+            bitmap.recycle()
+        }
         val bytes = buildSummaryPdfBytes(period, user.name, summary, summary.results, emptyList(),
             listOf(ConsumptionPoint(period, 10.0)), "A", PaymentLedger.calculate(mapOf(period to summary), emptyList()))
         val file = File.createTempFile("informe-test", ".pdf", ctx.cacheDir)

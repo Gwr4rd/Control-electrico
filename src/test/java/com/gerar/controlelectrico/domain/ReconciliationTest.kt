@@ -11,12 +11,12 @@ class ReconciliationTest {
     private fun calculate(expense: ServiceExpense) = Reconciliation.from(bill, ElectricCalculator.calculatePeriod(
         period, listOf(user), bill, emptyList(), listOf(expense), AppSettings()))
 
-    @Test fun explainsUnassignedServiceAndPositiveElectricRounding() {
+    @Test fun explainsUnassignedServiceAndFinalRounding() {
         val r = calculate(service)
         assertEquals(20.04, r.expected, 0.001)
         assertEquals(15.10, r.distributed, 0.001)
         assertEquals(0.06, r.rounding, 0.001)
-        assertEquals(-0.06, r.electricGap, 0.001)
+        assertEquals(0.0, r.electricGap, 0.001)
         assertEquals(5.00, r.serviceGap, 0.001)
         assertEquals(4.94, r.difference, 0.001)
     }

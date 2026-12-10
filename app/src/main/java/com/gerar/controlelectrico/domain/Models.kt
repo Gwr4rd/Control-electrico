@@ -118,7 +118,10 @@ data class PaymentResult(
     val finalTotal: Double,
     val serviceShare: Double = 0.0,
     val finalTotalWithServices: Double = finalTotal + serviceShare,
-    val notes: String
+    val notes: String,
+    val fixedChargeShare: Double = 0.0,
+    val maintenanceShare: Double = 0.0,
+    val lightingShare: Double = 0.0
 )
 
 data class PeriodSummary(

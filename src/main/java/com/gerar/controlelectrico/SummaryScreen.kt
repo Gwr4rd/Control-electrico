@@ -133,7 +133,8 @@ internal fun SummaryScreen(
         else -> periodOptions.first()
     }
     val receipt = receipts.firstOrNull { it.period == selectedPeriod }
-    val summariesByPeriod = remember(periodOptions, users, receipts, readings, services, settings) {
+    val legacyThrough = repository.legacyThrough
+    val summariesByPeriod = remember(periodOptions, users, receipts, readings, services, settings, legacyThrough) {
         periodOptions.associateWith { summaryPeriod ->
             ElectricCalculator.calculatePeriod(
                 period = summaryPeriod,
@@ -141,7 +142,8 @@ internal fun SummaryScreen(
                 receipt = receipts.firstOrNull { it.period == summaryPeriod },
                 readings = readings,
                 services = services,
-                settings = settings
+                settings = settings,
+                legacyRounding = summaryPeriod <= legacyThrough
             )
         }
     }
@@ -299,20 +301,11 @@ internal fun SummaryScreen(
                 onShareImage = {
                     val result = selectedResult
                     if (result != null) {
-                        runCatching {
-                            shareUserSummaryImage(
-                                context = context,
-                                period = selectedPeriod,
-                                result = result,
-                                balance = selectedPaymentBalance,
-                                activeServices = activeServices
-                            )
-                        }.onFailure { error ->
-                            Toast.makeText(
-                                context,
-                                "No se pudo compartir la imagen: ${error.message}",
-                                Toast.LENGTH_LONG
-                            ).show()
+                        task {
+                            val chooser = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                buildSummaryImageIntent(context, selectedPeriod, result, selectedPaymentBalance, activeServices, chartPoints)
+                            }
+                            context.startActivity(chooser)
                         }
                     }
                 },
@@ -576,7 +569,7 @@ private fun SummaryDashboardCard(
 ) {
     val dashboardTotal = if (isUserSummary && selectedResult != null) {
         selectedPaymentBalance?.outstandingAmount()
-            ?: (selectedResult.finalTotal + selectedServiceTotal)
+            ?: selectedResult.finalTotalWithServices
     } else {
         generalPaymentTotal
     }
@@ -671,6 +664,7 @@ private fun SummaryDashboardCard(
                         ServiceAmountRow(service, amount)
                     }
                 }
+                selectedResult.roundingAdjustment()?.let { MetricRow("Redondeo final", it.money()) }
                 selectedPaymentBalance?.let { balance ->
                     if (balance.previousBalance > 0.0) {
                         Divider()
@@ -859,11 +853,12 @@ private fun PaymentCard(
                 userServices.forEach { (service, amount) ->
                     MetricRow(service.summaryServiceName(), amount.money())
                 }
+                result.roundingAdjustment()?.let { MetricRow("Redondeo final", it.money()) }
                 Divider()
                 MetricRow(
                     "Total del periodo",
                     paymentBalance?.currentPeriodAmount?.money()
-                        ?: (result.finalTotal + userServices.sumOf { (_, amount) -> amount }).money(),
+                        ?: result.finalTotalWithServices.money(),
                     important = true
                 )
             } else {
@@ -871,12 +866,13 @@ private fun PaymentCard(
                 MetricRow("Consumo", result.consumptionKwh.kwh())
                 MetricRow("Importe consumo", result.energyAmount.money())
                 MetricRow("Subtotal", result.subtotal.money())
-                MetricRow("IGV 18%", result.igv.money())
-                MetricRow("Total final", result.finalTotal.money(), important = true)
+                MetricRow("IGV", result.igv.money())
+                MetricRow("Electricidad", result.finalTotal.money())
                 if (result.serviceShare > 0.0) {
                     MetricRow("Otros gastos", result.serviceShare.money())
-                    MetricRow("Total con servicios", result.finalTotalWithServices.money(), important = true)
                 }
+                result.roundingAdjustment()?.let { MetricRow("Redondeo final", it.money()) }
+                MetricRow("Total del periodo", result.finalTotalWithServices.money(), important = true)
             }
             paymentBalance?.let { balance ->
                 Divider()
@@ -1043,7 +1039,7 @@ private fun ConsumptionChart(points: List<ConsumptionPoint>) {
         return
     }
 
-    val barColor = MaterialTheme.colorScheme.primary
+    val barColor = androidx.compose.ui.graphics.Color(0xFF4579CA)
     val axisColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
     val maxKwh = (points.maxOfOrNull { it.kwh } ?: 0.0).coerceAtLeast(1.0)
 
@@ -1054,13 +1050,12 @@ private fun ConsumptionChart(points: List<ConsumptionPoint>) {
             .padding(top = 6.dp)
     ) {
         val horizontalPadding = 8.dp.toPx()
-        val gap = 7.dp.toPx()
         val chartTop = 8.dp.toPx()
         val chartBottom = size.height - 16.dp.toPx()
         val chartHeight = chartBottom - chartTop
         val availableWidth = size.width - (horizontalPadding * 2)
-        val totalGaps = gap * (points.size - 1).coerceAtLeast(0)
-        val barWidth = ((availableWidth - totalGaps) / points.size.coerceAtLeast(1)).coerceAtLeast(6.dp.toPx())
+        val slot = availableWidth / points.size
+        val barWidth = minOf(10.dp.toPx(), slot * 0.38f)
 
         drawLine(
             color = axisColor,
@@ -1078,7 +1073,7 @@ private fun ConsumptionChart(points: List<ConsumptionPoint>) {
         points.forEachIndexed { index, point ->
             val ratio = (point.kwh / maxKwh).coerceIn(0.0, 1.0).toFloat()
             val barHeight = chartHeight * ratio
-            val left = horizontalPadding + index * (barWidth + gap)
+            val left = horizontalPadding + (index + 0.5f) * slot - barWidth / 2
             drawRect(
                 color = barColor,
                 topLeft = Offset(left, chartBottom - barHeight),

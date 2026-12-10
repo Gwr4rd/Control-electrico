@@ -131,32 +131,124 @@ private fun PdfFieldStatusRow(label: String, value: String?, uncertain: Boolean)
 @Composable
 internal fun ReceiptScreen(repository: ElectricRepository, modifier: Modifier = Modifier) {
     val task = rememberTask()
+    var editorKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingDeleteReceipt by remember { mutableStateOf<MonthlyReceipt?>(null) }
+
+    pendingDeleteReceipt?.let { receipt ->
+        ConfirmActionDialog(
+            title = "Anular recibo",
+            confirmText = "Anular",
+            message = "Se retirará el recibo de ${receipt.period} del cálculo. El importe original quedará en el historial.",
+            onDismiss = { pendingDeleteReceipt = null },
+            onConfirm = {
+                task {
+                    repository.write {
+                        deleteReceipt(receipt)
+                    }
+                    pendingDeleteReceipt = null
+                }
+            }
+        )
+    }
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { NewRecordButton("Cargar nuevo recibo") { editorKey = "" } }
+
+        item { SectionTitle("Recibos registrados") }
+
+        if (repository.receipts.isEmpty()) {
+            item {
+                EmptyStateCard(
+                    icon = Icons.Default.DateRange,
+                    title = "Sin recibos guardados",
+                    message = "Importa un PDF o registra manualmente el primer recibo mensual."
+                )
+            }
+        }
+
+        items(repository.receipts, key = { it.period }) { receipt ->
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(receipt.period, fontWeight = FontWeight.SemiBold)
+                        Text("Recibo: ${receipt.monthlyBill.money()} - kWh: ${receipt.externalKwh.kwh()}")
+                        Text(
+                            if (receipt.priceKwhUpTo30 > 0.0 && receipt.priceKwhOver30 > 0.0) {
+                                if (receipt.priceKwhUpTo30 == receipt.priceKwhOver30) {
+                                    "Tarifa única: ${receipt.priceKwhUpTo30.decimal()}"
+                                } else {
+                                    "Tarifas: ${receipt.priceKwhUpTo30.decimal()} / ${receipt.priceKwhOver30.decimal()}"
+                                }
+                            } else {
+                                "Tarifas: precio promedio estimado"
+                            }
+                        )
+                    }
+                    IconButton(onClick = { editorKey = receipt.period }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar recibo")
+                    }
+                    IconButton(
+                        onClick = { pendingDeleteReceipt = receipt }
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = "Eliminar recibo")
+                    }
+                }
+            }
+        }
+    }
+
+    editorKey?.let { id ->
+        val original = repository.receipts.firstOrNull { it.period == id }
+        if (id.isEmpty() || original != null) {
+            RecordEditorDialog(if (id.isEmpty()) "Nuevo recibo" else "Editar recibo", onClose = { editorKey = null }) {
+                ReceiptEditor(repository, original) { editorKey = null }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptEditor(repository: ElectricRepository, original: MonthlyReceipt?, onSaved: () -> Unit) {
+    val task = rememberTask()
     val context = LocalContext.current
-    var editingOriginalPeriod by rememberSaveable { mutableStateOf("") }
-    var period by rememberSaveable { mutableStateOf(currentPeriod()) }
-    var externalDate by rememberSaveable { mutableStateOf("") }
-    var supplyNumber by rememberSaveable { mutableStateOf("") }
-    var externalKwh by rememberSaveable { mutableStateOf("") }
-    var monthlyBill by rememberSaveable { mutableStateOf("") }
-    var singleKwhPrice by rememberSaveable { mutableStateOf("") }
-    var priceUpTo30 by rememberSaveable { mutableStateOf("") }
-    var priceOver30 by rememberSaveable { mutableStateOf("") }
-    var fixedCharge by rememberSaveable { mutableStateOf("") }
-    var maintenance by rememberSaveable { mutableStateOf("") }
+    val editingOriginalPeriod = original?.period.orEmpty()
+    var period by rememberSaveable { mutableStateOf(original?.period ?: currentPeriod()) }
+    var externalDate by rememberSaveable { mutableStateOf(original?.externalReadingDate.orEmpty()) }
+    var supplyNumber by rememberSaveable { mutableStateOf(original?.supplyNumber.orEmpty()) }
+    var externalKwh by rememberSaveable { mutableStateOf(original?.externalKwh?.input().orEmpty()) }
+    var monthlyBill by rememberSaveable { mutableStateOf(original?.monthlyBill?.input().orEmpty()) }
+    var singleKwhPrice by rememberSaveable { mutableStateOf(original?.priceKwhUpTo30?.input().orEmpty()) }
+    var priceUpTo30 by rememberSaveable { mutableStateOf(original?.priceKwhUpTo30?.input().orEmpty()) }
+    var priceOver30 by rememberSaveable { mutableStateOf(original?.priceKwhOver30?.input().orEmpty()) }
+    var fixedCharge by rememberSaveable { mutableStateOf(original?.fixedCharge?.input().orEmpty()) }
+    var maintenance by rememberSaveable { mutableStateOf(original?.maintenance?.input().orEmpty()) }
     var maintenanceOnly by rememberSaveable { mutableStateOf("") }
     var replacementOnly by rememberSaveable { mutableStateOf("") }
-    var publicLighting by rememberSaveable { mutableStateOf("") }
-    var ruralElectrification by rememberSaveable { mutableStateOf("") }
-    var tariffMode by rememberSaveable { mutableStateOf(TARIFF_TWO_BLOCKS) }
-    var includeRuralLaw by rememberSaveable { mutableStateOf(true) }
+    var publicLighting by rememberSaveable { mutableStateOf(original?.publicLighting?.input().orEmpty()) }
+    var ruralElectrification by rememberSaveable { mutableStateOf(original?.ruralElectrification?.input().orEmpty()) }
+    var tariffMode by rememberSaveable { mutableStateOf(when {
+        original == null -> TARIFF_TWO_BLOCKS
+        original.priceKwhUpTo30 <= 0 && original.priceKwhOver30 <= 0 -> TARIFF_ESTIMATED
+        original.priceKwhUpTo30 == original.priceKwhOver30 -> TARIFF_SINGLE
+        else -> TARIFF_TWO_BLOCKS
+    }) }
+    var includeRuralLaw by rememberSaveable { mutableStateOf(original == null || original.ruralElectrification > 0.0) }
     var splitMaintenanceReplacement by rememberSaveable { mutableStateOf(false) }
-    var notes by rememberSaveable { mutableStateOf("") }
+    var notes by rememberSaveable { mutableStateOf(original?.notes.orEmpty()) }
     var importStatus by rememberSaveable { mutableStateOf("") }
     var isImporting by remember { mutableStateOf(false) }
     var sourcePdf by rememberSaveable { mutableStateOf("") }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var uncertain by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-    var pendingDeleteReceipt by remember { mutableStateOf<MonthlyReceipt?>(null) }
     var pendingPdfReview by remember { mutableStateOf<ReceiptPdfData?>(null) }
     val energy = when (tariffMode) {
         TARIFF_SINGLE -> externalKwh.toDoubleValue() * singleKwhPrice.toDoubleValue()
@@ -232,218 +324,117 @@ internal fun ReceiptScreen(repository: ElectricRepository, modifier: Modifier = 
         )
     }
 
-    pendingDeleteReceipt?.let { receipt ->
-        ConfirmActionDialog(
-            title = "Anular recibo",
-            confirmText = "Anular",
-            message = "Se retirará el recibo de ${receipt.period} del cálculo. El importe original quedará en el historial.",
-            onDismiss = { pendingDeleteReceipt = null },
-            onConfirm = {
-                task {
-                    repository.write {
-                        deleteReceipt(receipt)
-                    }
-                    if (editingOriginalPeriod == receipt.period) {
-                        editingOriginalPeriod = ""
-                    }
-                    pendingDeleteReceipt = null
-                }
-            }
+    Button(
+        enabled = !isImporting,
+        onClick = { pdfLauncher.launch("application/pdf") },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(Icons.Default.Add, contentDescription = null)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(if (isImporting) "Leyendo PDF..." else "Importar PDF")
+    }
+    if (isImporting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    if (importStatus.isNotBlank()) {
+        Text(importStatus, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    FormSectionLabel("Datos principales")
+    TextInput("Periodo (YYYY-MM)", period) { period = it }
+    TextInput("Fecha lectura exterior", externalDate) { externalDate = it }
+    TextInput("Nro suministro", supplyNumber) { supplyNumber = it }
+    FormSectionLabel("Consumo y tarifas")
+    DecimalInput("kWh medidor exterior", externalKwh) { externalKwh = it }
+    DecimalInput("Recibo del mes S/", monthlyBill) { monthlyBill = it }
+    PeriodDropdown(
+        label = "Modo de tarifa kWh",
+        selected = tariffMode,
+        options = tariffModeOptions,
+        onSelected = { tariffMode = it }
+    )
+    if (tariffMode == TARIFF_SINGLE) {
+        DecimalInput("Precio por kWh", singleKwhPrice) {
+            singleKwhPrice = it
+            priceUpTo30 = it
+            priceOver30 = it
+        }
+    } else if (tariffMode == TARIFF_TWO_BLOCKS) {
+        DecimalInput("Precio kWh hasta 30", priceUpTo30) { priceUpTo30 = it }
+        DecimalInput("Precio kWh mayor a 30", priceOver30) { priceOver30 = it }
+    } else {
+        Text(
+            text = "Usa esta opcion solo si el recibo no muestra ningun precio kWh; se estimara un precio promedio desde el TOTAL DEL MES.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    FormSectionLabel("Cargos del recibo")
+    DecimalInput("Cargo fijo", fixedCharge) { fixedCharge = it }
+    ToggleRow("Mantenimiento y reposicion separados", splitMaintenanceReplacement) {
+        splitMaintenanceReplacement = it
+    }
+    if (splitMaintenanceReplacement) {
+        DecimalInput("Mantenimiento", maintenanceOnly) { maintenanceOnly = it }
+        DecimalInput("Reposicion de conexion", replacementOnly) { replacementOnly = it }
+    } else {
+        DecimalInput("Mantenimiento y reposicion", maintenance) { maintenance = it }
+    }
+    DecimalInput("Alumbrado publico", publicLighting) { publicLighting = it }
+    ToggleRow("Incluir Electrificación Rural (Ley N° 28749)", includeRuralLaw) {
+        includeRuralLaw = it
+    }
+    if (includeRuralLaw) {
+        DecimalInput("Electrificación Rural (Ley N° 28749)", ruralElectrification) { ruralElectrification = it }
+    }
+    TextInput("Observaciones", notes, singleLine = false) { notes = it }
+    if (receiptWarnings.isNotEmpty()) {
+        ValidationWarningsCard(receiptWarnings)
+    }
+    if (sourcePdf.isNotBlank()) {
+        TextButton(onClick = { task {
+            context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(sourcePdf), "application/pdf")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } }) { Text("Abrir recibo original") }
+        if (questionable) ToggleRow("He contrastado estos importes con el PDF", verified) { verified = it }
+    }
+    SaveButton(
+        enabled = !isImporting && period.isNotBlank() && (sourcePdf.isBlank() ||
+            (monthlyBill.toDoubleValue() > 0 && externalKwh.toNullableDoubleValue() != null && (!questionable || verified))),
+        text = if (editingOriginalPeriod.isBlank()) "Guardar recibo" else "Actualizar recibo"
     ) {
-        item {
-            FormCard(title = "Recibo mensual") {
-                Button(
-                    enabled = !isImporting,
-                    onClick = { pdfLauncher.launch("application/pdf") },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isImporting) "Leyendo PDF..." else "Importar PDF")
+        task {
+            repository.write {
+                require(editingOriginalPeriod.isNotEmpty() || receipts.none { it.period == period.trim() }) {
+                    "Ya existe un recibo para ese periodo. Usa el lápiz para editarlo."
                 }
-                if (isImporting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                if (importStatus.isNotBlank()) {
-                    Text(importStatus, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                FormSectionLabel("Datos principales")
-                TextInput("Periodo (YYYY-MM)", period) { period = it }
-                TextInput("Fecha lectura exterior", externalDate) { externalDate = it }
-                TextInput("Nro suministro", supplyNumber) { supplyNumber = it }
-                FormSectionLabel("Consumo y tarifas")
-                DecimalInput("kWh medidor exterior", externalKwh) { externalKwh = it }
-                DecimalInput("Recibo del mes S/", monthlyBill) { monthlyBill = it }
-                PeriodDropdown(
-                    label = "Modo de tarifa kWh",
-                    selected = tariffMode,
-                    options = tariffModeOptions,
-                    onSelected = { tariffMode = it }
-                )
-                if (tariffMode == TARIFF_SINGLE) {
-                    DecimalInput("Precio por kWh", singleKwhPrice) {
-                        singleKwhPrice = it
-                        priceUpTo30 = it
-                        priceOver30 = it
-                    }
-                } else if (tariffMode == TARIFF_TWO_BLOCKS) {
-                    DecimalInput("Precio kWh hasta 30", priceUpTo30) { priceUpTo30 = it }
-                    DecimalInput("Precio kWh mayor a 30", priceOver30) { priceOver30 = it }
-                } else {
-                    Text(
-                        text = "Usa esta opcion solo si el recibo no muestra ningun precio kWh; se estimara un precio promedio desde el TOTAL DEL MES.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                FormSectionLabel("Cargos del recibo")
-                DecimalInput("Cargo fijo", fixedCharge) { fixedCharge = it }
-                ToggleRow("Mantenimiento y reposicion separados", splitMaintenanceReplacement) {
-                    splitMaintenanceReplacement = it
-                }
-                if (splitMaintenanceReplacement) {
-                    DecimalInput("Mantenimiento", maintenanceOnly) { maintenanceOnly = it }
-                    DecimalInput("Reposicion de conexion", replacementOnly) { replacementOnly = it }
-                } else {
-                    DecimalInput("Mantenimiento y reposicion", maintenance) { maintenance = it }
-                }
-                DecimalInput("Alumbrado publico", publicLighting) { publicLighting = it }
-                ToggleRow("Incluir Electrificación Rural (Ley N° 28749)", includeRuralLaw) {
-                    includeRuralLaw = it
-                }
-                if (includeRuralLaw) {
-                    DecimalInput("Electrificación Rural (Ley N° 28749)", ruralElectrification) { ruralElectrification = it }
-                }
-                TextInput("Observaciones", notes, singleLine = false) { notes = it }
-                if (receiptWarnings.isNotEmpty()) {
-                    ValidationWarningsCard(receiptWarnings)
-                }
-                if (sourcePdf.isNotBlank()) {
-                    TextButton(onClick = { task {
-                        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(sourcePdf), "application/pdf")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                    } }) { Text("Abrir recibo original") }
-                    if (questionable) ToggleRow("He contrastado estos importes con el PDF", verified) { verified = it }
-                }
-                SaveButton(
-                    enabled = !isImporting && period.isNotBlank() && (sourcePdf.isBlank() ||
-                        (monthlyBill.toDoubleValue() > 0 && externalKwh.toNullableDoubleValue() != null && (!questionable || verified))),
-                    text = if (editingOriginalPeriod.isBlank()) "Guardar recibo" else "Actualizar recibo"
-                ) {
-                    task {
-                        repository.write {
-                            saveReceipt(
-                                receipt = MonthlyReceipt(
-                                    period = period.trim(),
-                                    externalReadingDate = externalDate.trim(),
-                                    supplyNumber = supplyNumber.trim(),
-                                    externalKwh = externalKwh.toDoubleValue(),
-                                    monthlyBill = monthlyBill.toDoubleValue(),
-                                    priceKwhUpTo30 = when (tariffMode) {
-                                        TARIFF_SINGLE -> singleKwhPrice.toDoubleValue()
-                                        TARIFF_TWO_BLOCKS -> priceUpTo30.toDoubleValue()
-                                        else -> 0.0
-                                    },
-                                    priceKwhOver30 = when (tariffMode) {
-                                        TARIFF_SINGLE -> singleKwhPrice.toDoubleValue()
-                                        TARIFF_TWO_BLOCKS -> priceOver30.toDoubleValue()
-                                        else -> 0.0
-                                    },
-                                    fixedCharge = fixedCharge.toDoubleValue(),
-                                    maintenance = if (splitMaintenanceReplacement) {
-                                        maintenanceOnly.toDoubleValue() + replacementOnly.toDoubleValue()
-                                    } else {
-                                        maintenance.toDoubleValue()
-                                    },
-                                    publicLighting = publicLighting.toDoubleValue(),
-                                    ruralElectrification = if (includeRuralLaw) ruralElectrification.toDoubleValue() else 0.0,
-                                    notes = notes.trim()
-                                ),
-                                originalPeriod = editingOriginalPeriod.ifBlank { null }
-                            )
-                        }
-                        editingOriginalPeriod = ""
-                    }
-                }
-            }
-        }
-
-        item { SectionTitle("Recibos registrados") }
-
-        if (repository.receipts.isEmpty()) {
-            item {
-                EmptyStateCard(
-                    icon = Icons.Default.DateRange,
-                    title = "Sin recibos guardados",
-                    message = "Importa un PDF o registra manualmente el primer recibo mensual."
+                saveReceipt(
+                    receipt = MonthlyReceipt(
+                        period = period.trim(),
+                        externalReadingDate = externalDate.trim(),
+                        supplyNumber = supplyNumber.trim(),
+                        externalKwh = externalKwh.toDoubleValue(),
+                        monthlyBill = monthlyBill.toDoubleValue(),
+                        priceKwhUpTo30 = when (tariffMode) {
+                            TARIFF_SINGLE -> singleKwhPrice.toDoubleValue()
+                            TARIFF_TWO_BLOCKS -> priceUpTo30.toDoubleValue()
+                            else -> 0.0
+                        },
+                        priceKwhOver30 = when (tariffMode) {
+                            TARIFF_SINGLE -> singleKwhPrice.toDoubleValue()
+                            TARIFF_TWO_BLOCKS -> priceOver30.toDoubleValue()
+                            else -> 0.0
+                        },
+                        fixedCharge = fixedCharge.toDoubleValue(),
+                        maintenance = if (splitMaintenanceReplacement) {
+                            maintenanceOnly.toDoubleValue() + replacementOnly.toDoubleValue()
+                        } else {
+                            maintenance.toDoubleValue()
+                        },
+                        publicLighting = publicLighting.toDoubleValue(),
+                        ruralElectrification = if (includeRuralLaw) ruralElectrification.toDoubleValue() else 0.0,
+                        notes = notes.trim()
+                    ),
+                    originalPeriod = editingOriginalPeriod.ifBlank { null }
                 )
             }
-        }
-
-        items(repository.receipts, key = { it.period }) { receipt ->
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(receipt.period, fontWeight = FontWeight.SemiBold)
-                        Text("Recibo: ${receipt.monthlyBill.money()} - kWh: ${receipt.externalKwh.kwh()}")
-                        Text(
-                            if (receipt.priceKwhUpTo30 > 0.0 && receipt.priceKwhOver30 > 0.0) {
-                                if (receipt.priceKwhUpTo30 == receipt.priceKwhOver30) {
-                                    "Tarifa única: ${receipt.priceKwhUpTo30.decimal()}"
-                                } else {
-                                    "Tarifas: ${receipt.priceKwhUpTo30.decimal()} / ${receipt.priceKwhOver30.decimal()}"
-                                }
-                            } else {
-                                "Tarifas: precio promedio estimado"
-                            }
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            sourcePdf = ""
-                            editingOriginalPeriod = receipt.period
-                            period = receipt.period
-                            externalDate = receipt.externalReadingDate
-                            supplyNumber = receipt.supplyNumber
-                            externalKwh = receipt.externalKwh.input()
-                            monthlyBill = receipt.monthlyBill.input()
-                            singleKwhPrice = if (receipt.priceKwhUpTo30 == receipt.priceKwhOver30) receipt.priceKwhUpTo30.input() else ""
-                            priceUpTo30 = receipt.priceKwhUpTo30.input()
-                            priceOver30 = receipt.priceKwhOver30.input()
-                            fixedCharge = receipt.fixedCharge.input()
-                            maintenance = receipt.maintenance.input()
-                            maintenanceOnly = ""
-                            replacementOnly = ""
-                            splitMaintenanceReplacement = false
-                            publicLighting = receipt.publicLighting.input()
-                            ruralElectrification = receipt.ruralElectrification.input()
-                            tariffMode = when {
-                                receipt.priceKwhUpTo30 <= 0.0 && receipt.priceKwhOver30 <= 0.0 -> TARIFF_ESTIMATED
-                                receipt.priceKwhUpTo30 == receipt.priceKwhOver30 -> TARIFF_SINGLE
-                                else -> TARIFF_TWO_BLOCKS
-                            }
-                            includeRuralLaw = receipt.ruralElectrification > 0.0
-                            notes = receipt.notes
-                        }
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = "Editar recibo")
-                    }
-                    IconButton(
-                        onClick = { pendingDeleteReceipt = receipt }
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar recibo")
-                    }
-                }
-            }
+            onSaved()
         }
     }
 }
