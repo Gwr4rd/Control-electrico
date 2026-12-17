@@ -13,8 +13,8 @@ android {
         applicationId = "com.gerar.controlelectrico"
         minSdk = 29
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.8.1"
+        versionCode = 18
+        versionName = "1.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -28,11 +28,25 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+
+    // Release APKs are signed offline, with a certificate rotation from 1.8.1.
+    buildTypes.create("huawei") {
+        initWith(buildTypes.getByName("release"))
+        matchingFallbacks += "release"
+    }
+    sourceSets {
+        listOf("debug", "pruebas", "release").forEach { variant ->
+            getByName(variant) {
+                java.srcDir("src/github/java")
+                res.srcDir("src/github/res")
+                manifest.srcFile("src/github/AndroidManifest.xml")
+            }
         }
     }
 

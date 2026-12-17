@@ -1,0 +1,22 @@
+Política de privacidad de Control Eléctrico
+Versión del 17 de diciembre de 2026
+
+Responsable y contacto
+Control Eléctrico es una aplicación de Gwr4rd para registrar consumos y distribuir gastos. Para consultas sobre privacidad, utiliza el contacto de desarrollador de la ficha de la tienda o solicita un canal privado en https://github.com/Gwr4rd/Control-electrico/issues. No publiques recibos, identificadores, claves ni otros datos personales en ese foro público.
+
+Datos del dispositivo
+La aplicación funciona sin crear una cuenta. Conserva en el almacenamiento privado del dispositivo los nombres e identificadores que registres, medidores, suministro, datos del titular, lecturas, importes, servicios, pagos, notas, ajustes, historial de cambios, cierres de periodos y copias locales. Usa esos datos para calcular y conciliar importes, elaborar gráficos e informes y recuperar registros. Las correcciones y anulaciones pueden conservar un valor anterior en el historial. Introduce datos de otras personas solo si cuentas con su autorización.
+
+Archivos, permisos y reconocimiento de texto
+Tú seleccionas los archivos mediante Android. El reconocimiento del texto de la primera página del PDF se realiza en el dispositivo con Google ML Kit. El SDK no envía el contenido del documento ni el texto reconocido a Google para procesarlos. Puede comunicar datos técnicos como modelo de dispositivo, versión del sistema y de la aplicación, identificadores de instalación, errores y métricas de uso y rendimiento. Más información: https://developers.google.com/ml-kit/terms y https://developers.google.com/ml-kit/android-data-disclosure.
+Los recordatorios son locales. Puedes desactivarlos en Configuración o revocar el permiso de notificaciones desde Android. Se utiliza Internet para los servicios en línea, que pueden recibir tu dirección IP y datos técnicos de conexión.
+
+Copias y servicios opcionales
+Si compartes un resumen, la aplicación de destino recibe la imagen, el periodo, el usuario y el importe. Los PDF, JSON y CSV se escriben en el destino elegido. Una copia exportada puede incluir los datos de todos los usuarios. La contraseña de respaldo protege únicamente los JSON exportados con esa opción, no los CSV, las imágenes, las hojas de cálculo ni la base local. La app puede guardar una copia local antes de importar. Si eliges una nube a través de Archivos, su proveedor gestionará el archivo según sus condiciones.
+Si autorizas Google Sheets, la app utiliza el permiso drive.file para crear o actualizar una hoja de tu cuenta con un respaldo y pestañas legibles. Puedes retirar el acceso desde tu cuenta de Google y borrar la hoja en Drive. Política de Google: https://policies.google.com/privacy.
+Si configuras Supabase, el correo y la contraseña se envían al servicio de autenticación del proyecto elegido por ti. La aplicación guarda la sesión en el dispositivo y transmite registros y configuración por HTTPS para sincronizarlos. El administrador del proyecto controla el acceso y la ubicación y conservación de las copias. Utiliza solo proyectos de confianza. Consulta https://supabase.com/privacy.
+La edición de AppGallery recibe actualizaciones a través de la tienda. Solo la edición GitHub consulta las versiones del repositorio configurado y permite descargar un APK e iniciar su instalación con tu confirmación. Puedes vaciar el repositorio en Configuración para detener las consultas. Política de GitHub: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement.
+
+Conservación, control y eliminación
+Puedes consultar, corregir y exportar tus registros. Para eliminar los datos locales, desactiva primero la sincronización, cierra sesión y borra el almacenamiento de la aplicación en Android o desinstálala. No se borran automáticamente los archivos exportados, las copias externas, la cuenta de Supabase ni los datos de otros dispositivos. Elimina los archivos en el destino correspondiente y solicita al administrador del proyecto Supabase la eliminación de la cuenta y de los registros remotos. Si eres el administrador, revisa tanto Authentication como las tablas de respaldo y sus políticas de retención.
+La aplicación no vende datos personales ni incluye publicidad. No está dirigida a menores. Los cambios en esta política se identificarán por la fecha al principio del documento.

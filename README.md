@@ -1,5 +1,7 @@
 # Control Electrico Android
 
+[Android 1.9.0: GitHub y AppGallery](release/RELEASE_NOTES_v1.9.0.md) · [Privacidad](app/src/main/res/raw/privacy_es.txt) · [Compilación y firma](release/ANDROID.md)
+
 [Formularios flotantes, desglose por usuario y redondeo final en Android 1.8.1](release/RELEASE_NOTES_v1.8.1.md)
 
 [Cierre mensual, conciliación e historial en Android 1.8.0](release/RELEASE_NOTES_v1.8.0.md)

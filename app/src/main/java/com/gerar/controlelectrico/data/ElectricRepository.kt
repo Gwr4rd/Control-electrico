@@ -47,10 +47,6 @@ class ElectricRepository internal constructor(context: Context, private val db: 
     init {
         db.runInTransaction {
             load()
-            if (users.isEmpty() && receipts.isEmpty() && readings.isEmpty() && payments.isEmpty() && serviceExpenses.isEmpty() && dao.options() == null) {
-                seedInitialData()
-                persist()
-            }
             settings.value = dao.options()?.let { decodeSettings(JSONObject(it)) } ?: settings.value
             dao.putOptions(AccountOptions(json = settings.value.toJson().toString()))
             dao.periodEvents().forEach { event ->
@@ -425,30 +421,6 @@ class ElectricRepository internal constructor(context: Context, private val db: 
         parseArray(prefs.getString(KEY_RECEIPTS, "[]")).forEach { receipts.add(it.toMonthlyReceipt()) }
         parseArray(prefs.getString(KEY_READINGS, "[]")).forEach { readings.add(it.toMeterReading()) }
         parseArray(prefs.getString(KEY_SERVICE_EXPENSES, "[]")).forEach { serviceExpenses.add(it.toServiceExpense()) }
-    }
-
-    private fun seedInitialData() {
-        users.add(
-            ElectricUser(
-                userId = "U01",
-                name = "Edwar",
-                internalMeter = "Medidor interno 1",
-                isActive = true,
-                periodStates = listOf(UserPeriodState("", true, false)),
-                notes = "Usuario calculado por lectura interna"
-            )
-        )
-        users.add(
-            ElectricUser(
-                userId = "U02",
-                name = "Gerard",
-                internalMeter = "Medidor interno 2",
-                isActive = true,
-                isResidual = true,
-                periodStates = listOf(UserPeriodState("", true, true)),
-                notes = "Usuario residual inicial"
-            )
-        )
     }
 
     private fun parseArray(raw: String?): List<JSONObject> {

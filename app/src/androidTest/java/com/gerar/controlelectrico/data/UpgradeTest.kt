@@ -14,6 +14,18 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class UpgradeTest {
+    @Test fun cleanInstallStartsWithoutSampleAccounts() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(target, ControlElectricoDatabase::class.java).build()
+        try {
+            val repository = ElectricRepository(target, db)
+            assertTrue(repository.users.isEmpty())
+            assertTrue(repository.receipts.isEmpty())
+            assertTrue(repository.readings.isEmpty())
+            assertTrue(repository.payments.isEmpty())
+        } finally { db.close() }
+    }
+
     @Test fun fromVersionOne() = exercise(1)
     @Test fun fromVersionTwo() = exercise(2)
 

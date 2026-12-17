@@ -10,3 +10,12 @@ release/win-unpacked/
 *.log
 *.tmp
 local.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.lineage
+*.dpapi
+*.apk
+*.aab
+keystore.properties

@@ -40,7 +40,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - run: gradle testDebugUnitTest assembleDebug --max-workers=2 --console=plain
+      - run: gradle testDebugUnitTest assembleDebug assembleHuawei assembleRelease --max-workers=2 --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: ControlElectrico-debug
